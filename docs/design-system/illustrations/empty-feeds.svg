@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" fill="none" role="img" aria-labelledby="title desc">
+<title id="title">Your reading garden starts here</title><desc id="desc">A planted sprout in a small pot, surrounded by gentle leaves and an RSS signal.</desc>
+<ellipse cx="160" cy="183" rx="99" ry="12" fill="#A6B99C" opacity=".18"/>
+<path d="M110 126h103l-12 54h-79l-12-54Z" fill="#B8CAB0" stroke="#88A283" stroke-width="2" stroke-linejoin="round"/>
+<path d="M108 123h107v12H108z" rx="4" fill="#8DA98A"/><rect x="108" y="121" width="107" height="14" rx="6" fill="#91AD8A"/>
+<path d="M161 122c-2-34 1-62 9-82" stroke="#456F51" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M162 92c-35-1-46-20-39-43 27 2 43 18 39 43Z" fill="#7FAB78"/><path d="M163 73c11-31 37-37 59-26-12 26-32 31-59 26Z" fill="#5D965F"/><path d="M159 113c-23-5-29-20-21-36 20 5 27 17 21 36Z" fill="#A3BF8F"/>
+<path d="M234 66a19 19 0 0 1 19 19M234 56a29 29 0 0 1 29 29" stroke="#8FAF81" stroke-width="4" stroke-linecap="round"/><circle cx="234" cy="85" r="4" fill="#648E67"/>
+<path d="M81 141c-11-12-10-27 0-37 11 12 13 24 0 37ZM87 150c10-13 23-15 35-7-9 10-20 14-35 7Z" fill="#B0C9A4"/>
+</svg>

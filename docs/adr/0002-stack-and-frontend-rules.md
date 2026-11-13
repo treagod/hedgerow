@@ -1,0 +1,41 @@
+# ADR-0002: Marten, Turbo and Stimulus; server first, CSS before JS
+
+Status: Proposed (2026-11-12)
+
+## Context
+The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo and marten-stimulus.
+`docs/design-system/` is the visual spec (v0.2).
+
+## Decision
+- **Shards**: `marten` pinned to a commit on `main` at or after `6179eb89` (0.7.1 plus the fix for
+  the query-parameter crash in templates), never a floating branch. `marten_turbo` 0.4.0 (`tag:`,
+  its tags have no `v` prefix), `marten_stimulus` ~> 0.1.1 with `marten_importmap`, `marten_auth`
+  (ADR-0004), `marten_throttle` ~> 0.2.0 (ADR-0017), `sqlite3` and `pg` (ADR-0005), `lexbor` ~> 3.6
+  and `sanitize` pinned by commit (ADR-0010).
+- **No build step.** No bundler, no npm package in the running app. JavaScript is ES modules through
+  the importmap; Turbo and Stimulus are vendored files. Node is used only to run Playwright.
+- **Server first.** Every page and every action works as a plain link or form with JavaScript
+  switched off. Turbo and Stimulus only improve on that.
+- **CSS before JS.** Use nesting, `:has()`, container queries, cascade layers, `<dialog>`, the
+  `popover` attribute and view transitions before reaching for a controller. Concretely: the
+  sidebar drawer on tablet and phone is a `popover`; confirmation prompts are `popover` elements
+  opened with `popovertarget`, which needs no JavaScript (a modal `<dialog>` does); light and dark
+  artwork is chosen in CSS.
+- **Stimulus only where the platform has no answer.** The complete list for Stage 1 is: `theme`
+  (mirror the choice into `localStorage`), `list-state` (selection highlight and list scroll after a
+  frame navigation, sidebar reload), `keyboard` (j/k/s/m/o shortcuts). Stage 3 adds `offline`,
+  `reading-position` and `swipe`. A new controller needs a line in this ADR.
+- **CSS layout**: three files as in the design system, `tokens.css`, `layout.css`, `components.css`,
+  plus `reader.css` for article content, declared in cascade layers
+  `@layer tokens, base, layout, components, reader, utilities`. Components use semantic tokens
+  only. Class prefix `forage-` becomes `app-`; everything else keeps the design system's names.
+- The design system's tokens, grid, breakpoints (1200 px, 768 px), typography, component states and
+  "non-negotiable details" are requirements. Its two JavaScript files are not used (ADR-0003,
+  ADR-0013).
+
+## Consequences
+- A reviewer can disable JavaScript and still add a feed, read, star and sign out. Playwright runs
+  one such pass (ADR-0020).
+- No inline `<script>` and no inline event handlers anywhere, so the Content-Security-Policy can
+  forbid them (ADR-0017). The importmap is the one inline script and is allowed by nonce or hash.
+- Never read request params in a template; read them in the handler and pass them in the context.

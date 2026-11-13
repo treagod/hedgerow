@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F7F6F1">
+  <title>Forage — Designsystem-Demo</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .demo-ribbon { position: fixed; right: 14px; bottom: 14px; z-index: 60; display: flex; gap: 6px; border: 1px solid var(--color-border); background: var(--color-surface-raised); padding: 6px; border-radius: 100px; box-shadow: var(--shadow-panel); }
+    .demo-ribbon button { color: var(--color-text); border: 0; background: transparent; padding: 7px 11px; border-radius: 100px; font-size: 12px; }
+    .demo-ribbon button[aria-pressed="true"] { color: var(--color-accent-foreground); background: var(--color-accent); }
+    .nav-emoji { display: inline-flex; width: 17px; justify-content: center; opacity: .8; }
+    .fake-photo { position: relative; overflow: hidden; }
+    .fake-photo::before, .fake-photo::after { content: ""; position: absolute; width: 140%; height: 78%; border-radius: 50% 50% 0 0; bottom: -29%; left: -20%; }
+    .fake-photo::after { width: 120%; height: 58%; bottom: -33%; left: 15%; opacity: .75; }
+    .photo-mountain { background: linear-gradient(145deg,#D2D8D3 0%,#A8C7B5 46%,#F0C784 100%); }
+    .photo-mountain::before { background: #789985; transform: rotate(-12deg); }
+    .photo-mountain::after { background: #486F59; transform: rotate(17deg); }
+    .photo-book { background: linear-gradient(140deg,#B59A77,#E4D1B8 53%,#8D765A); }
+    .photo-book::before { width: 60%; height: 72%; left: 20%; bottom: 4%; background: #F9F4E8; border-radius: 3px; transform: rotate(-20deg); box-shadow: 6px 5px 0 #725F45; }
+    .photo-book::after { width: 30%; height: 30%; bottom: 40%; left: 52%; background: #5C4B38; border-radius: 50%; }
+    .photo-forest { background: linear-gradient(#CBDAC8,#7FA88A); }
+    .photo-forest::before { background: #3D7052; transform: rotate(-20deg); }
+    .photo-forest::after { background: #235239; transform: rotate(10deg); }
+    .photo-coast { background: linear-gradient(135deg,#B5D0CE 0%,#B1C3D6 43%,#709F9E 44%,#7BAFA3 100%); }
+    .photo-coast::before { background: #90AE89; transform: rotate(-29deg); }
+    .photo-coast::after { background: #547B64; transform: rotate(18deg); }
+    .photo-plant { background: linear-gradient(140deg,#D5CEAA,#EDE1CC); }
+    .photo-plant::before { width: 43%; left: 31%; bottom: 0%; height: 51%; border-radius: 7px; background: #C29275; }
+    .photo-plant::after { width: 59%; left: 22%; bottom: 38%; height: 48%; border-radius: 40% 65% 30% 65%; background: #638B57; transform: rotate(-35deg); }
+    .nav-link.small { font-size: 12.5px; padding-block: 8px; }
+    .mobile-utility { display: flex; gap: 2px; align-items: center; }
+    .reader-hero.fake-photo { display: block; aspect-ratio: 16/9; }
+    .sidebar-logo-row { display: flex; align-items: center; justify-content: space-between; margin: 0 9px 27px; }
+    .small-desc { color: var(--color-text-muted); font-size: 12px; }
+    .bottom-fill { flex: 1; }
+    @media (max-width: 767px) { .demo-ribbon { bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 9px); right: 8px; } .forage-app[data-mobile-view="reader"] ~ .demo-ribbon { bottom: 12px; } .forage-reader-inner { padding-top: 5px; } }
+  </style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+</svg>
+<div class="forage-app" id="app" data-mobile-view="list">
+  <aside class="forage-sidebar" id="sidebar" aria-label="Navigation">
+    <div class="forage-sidebar-main">
+      <div class="sidebar-logo-row">
+        <a class="brand" href="#"><img src="illustrations/brand-leaf.svg" alt="">forage</a>
+        <button class="icon-button" aria-label="Sidebar schließen" onclick="toggleSidebar(false)"><svg viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
+      </div>
+      <nav aria-label="Bibliothek">
+        <a class="nav-link is-active" href="#"><span class="nav-emoji">▤</span> Ungelesen <span class="nav-count">24</span></a>
+        <a class="nav-link" href="#"><span class="nav-emoji">◇</span> Gespeichert <span class="nav-count">8</span></a>
+        <a class="nav-link" href="#"><span class="nav-emoji">◷</span> Heute</a>
+        <a class="nav-link" href="#"><span class="nav-emoji">⌕</span> Suche</a>
+      </nav>
+      <div class="sidebar-section-title">Meine Feeds</div>
+      <div class="nav-group">
+        <a href="#" class="nav-link small">⌄ &nbsp; Development <span class="nav-count">12</span></a>
+        <a href="#" class="nav-link small">&nbsp;&nbsp; Crystal Lang <span class="nav-count">4</span></a>
+        <a href="#" class="nav-link small">&nbsp;&nbsp; CSS-Tricks <span class="nav-count">5</span></a>
+        <a href="#" class="nav-link small">⌄ &nbsp; Design <span class="nav-count">6</span></a>
+        <a href="#" class="nav-link small">&nbsp;&nbsp; Smashing Mag <span class="nav-count">3</span></a>
+        <a href="#" class="nav-link small">⌄ &nbsp; Science <span class="nav-count">6</span></a>
+        <a href="#" class="nav-link small">+ &nbsp; Feed hinzufügen</a>
+      </div>
+    </div>
+    <div class="forage-sidebar-footer">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="illustrations/sidebar-landscape-dark.svg" id="sidebarDark">
+        <img class="sidebar-illustration" src="illustrations/sidebar-landscape-light.svg" alt="" id="sidebarLandscape">
+      </picture>
+      <p class="sidebar-illustration-label">Gather, read, repeat.</p>
+    </div>
+  </aside>
+  <section class="forage-list" aria-labelledby="list-title">
+    <header class="forage-list-header">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px">
+        <div style="display:flex; align-items:center; gap:7px"><button class="icon-button forage-sidebar-drawer-trigger" onclick="toggleSidebar(true)" aria-label="Feeds anzeigen"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg></button><h1 id="list-title" class="section-heading">Ungelesen</h1><span class="section-subhead">24</span></div>
+        <div class="mobile-utility"><button class="icon-button" aria-label="Suche"><svg viewBox="0 0 24 24"><use href="#i-search"/></svg></button></div>
+      </div>
+      <div class="chips" aria-label="Artikelfilter"><button class="chip" aria-pressed="true">Alle</button><button class="chip" aria-pressed="false">Artikel</button><button class="chip" aria-pressed="false">Notizen</button></div>
+    </header>
+    <div class="forage-list-scroll">
+      <a href="#read" class="article-preview" aria-current="true" onclick="openArticle(event,this,'The quiet rewards of getting outside','Outside Lines','photo-mountain')"><div class="article-preview-thumb fake-photo photo-mountain" aria-hidden="true"></div><div><div class="article-preview-meta"><span class="unread-dot"></span>Outside Lines · 3 Std.</div><h2 class="article-preview-title">The quiet rewards of getting outside</h2><p class="article-preview-summary">Warum kurze Pausen in der Natur unseren Alltag verändern.</p></div></a>
+      <a href="#read" class="article-preview" onclick="openArticle(event,this,'A simpler system for thoughtful work','Craft of Work','photo-book')"><div class="article-preview-thumb fake-photo photo-book" aria-hidden="true"></div><div><div class="article-preview-meta"><span class="unread-dot"></span>Craft of Work · 5 Std.</div><h2 class="article-preview-title">A simpler system for thoughtful work</h2><p class="article-preview-summary">Weniger Ablenkung, klarere Entscheidungen, mehr Fokus.</p></div></a>
+      <a href="#read" class="article-preview" onclick="openArticle(event,this,'What forests teach us about resilience','Field Notes','photo-forest')"><div class="article-preview-thumb fake-photo photo-forest" aria-hidden="true"></div><div><div class="article-preview-meta"><span class="unread-dot"></span>Field Notes · 7 Std.</div><h2 class="article-preview-title">What forests teach us about resilience</h2><p class="article-preview-summary">Geduld, Wandel und die Widerstandsfähigkeit von Ökosystemen.</p></div></a>
+      <a href="#read" class="article-preview" onclick="openArticle(event,this,'Designing for a calmer internet','Interface Weekly','photo-coast')"><div class="article-preview-thumb fake-photo photo-coast" aria-hidden="true"></div><div><div class="article-preview-meta"><span class="unread-dot"></span>Interface Weekly · 10 Std.</div><h2 class="article-preview-title">Designing for a calmer internet</h2><p class="article-preview-summary">Digitale Produkte ohne unnötige visuelle Reize gestalten.</p></div></a>
+      <a href="#read" class="article-preview" onclick="openArticle(event,this,'The case for a greener home','Green Curiosity','photo-plant')"><div class="article-preview-thumb fake-photo photo-plant" aria-hidden="true"></div><div><div class="article-preview-meta"><span class="unread-dot"></span>Green Curiosity · 12 Std.</div><h2 class="article-preview-title">The case for a greener home</h2><p class="article-preview-summary">Kleine Veränderungen mit großer Wirkung.</p></div></a>
+    </div>
+  </section>
+  <main class="forage-reader" id="reader" aria-labelledby="reader-title">
+    <div class="forage-reader-inner">
+      <div class="forage-reader-toolbar">
+        <div style="display:flex; gap:3px"><button class="icon-button forage-mobile-back" onclick="backToList()" aria-label="Zurück zur Liste"><svg viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button><span class="small-desc" style="align-self:center">Volltextansicht</span></div>
+        <div style="display:flex;gap:2px"><button class="icon-button" aria-label="Artikel speichern" title="Artikel speichern" onclick="toggleSaved(this)"><svg viewBox="0 0 24 24"><use href="#i-bookmark"/></svg></button><button class="icon-button" aria-label="Als gelesen markieren" title="Als gelesen markieren"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></button></div>
+      </div>
+      <div class="reader-source" id="reader-source">Outside Lines</div>
+      <h1 class="reader-title" id="reader-title">The quiet rewards of getting outside</h1>
+      <div class="reader-byline">Beispielartikel · 11. November 2026 · 8 Min. Lesezeit</div>
+      <div class="reader-hero fake-photo photo-mountain" id="reader-image" aria-label="Bildplatzhalter für den Artikel" role="img"></div>
+      <div class="reader-copy"><p>Es braucht nicht immer eine große Veränderung. Manchmal reicht ein kurzer Weg nach draußen, um wieder einen klareren Blick auf den Tag zu bekommen.</p><p>In einer Welt voller Benachrichtigungen und endloser Feeds kann bewusstes Lesen ein Gegenentwurf sein. Die besten Werkzeuge helfen uns, Informationen zu finden, ohne unsere Aufmerksamkeit ständig zu fordern.</p><p>Forage sammelt die Texte, denen wir folgen möchten, und gibt ihnen einen ruhigen Ort. Die Quelle bleibt sichtbar, die Leseansicht bleibt aufgeräumt, und wir entscheiden selbst, was wichtig ist.</p><h2>Mehr Raum für Inhalte</h2><p>Dieser Demo-Text ist eigens für das Designsystem geschrieben. In der fertigen Anwendung ersetzt ihn der bereinigte RSS-Inhalt oder der extrahierte Volltext des Originalartikels.</p></div>
+      <div style="padding:32px 0"><div class="reader-progress" aria-label="Lesefortschritt"><span style="--progress:38%"></span></div><p class="small-desc" style="text-align:right">38 % gelesen</p></div>
+    </div>
+  </main>
+  <nav class="forage-mobile-nav" aria-label="Mobile Hauptnavigation">
+    <a class="mobile-tab" href="#feed" aria-current="page" onclick="backToList()"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg>Feeds</a>
+    <a class="mobile-tab" href="#saved"><svg viewBox="0 0 24 24"><use href="#i-bookmark"/></svg>Gespeichert</a>
+    <a class="mobile-tab" href="#sources" onclick="toggleSidebar(true)"><svg viewBox="0 0 24 24"><use href="#i-grid"/></svg>Quellen</a>
+  </nav>
+</div>
+<div class="demo-ribbon" id="theme-switcher" aria-label="Vorschau Farbschema"><button data-value="system" aria-pressed="true">System</button><button data-value="light" aria-pressed="false">Hell</button><button data-value="dark" aria-pressed="false">Dunkel</button></div>
+<script>
+const app=document.getElementById('app');
+const html=document.documentElement;
+const switcher=document.getElementById('theme-switcher');
+function setTheme(value) {
+ html.dataset.theme=value;
+ switcher.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===value)));
+ const dark = value==='dark'||(value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ document.getElementById('sidebarLandscape').src=`illustrations/sidebar-landscape-${dark?'dark':'light'}.svg`;
+ document.getElementById('sidebarDark').srcset=`illustrations/sidebar-landscape-${dark?'dark':'light'}.svg`;
+}
+switcher.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>setTheme(b.dataset.value)));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if(html.dataset.theme==='system') setTheme('system'); });
+function openArticle(event,element,title,source,photo){event.preventDefault();document.querySelectorAll('.article-preview').forEach(el=>el.removeAttribute('aria-current'));element.setAttribute('aria-current','true');document.getElementById('reader-title').textContent=title;document.getElementById('reader-source').textContent=source;document.getElementById('reader-image').className='reader-hero fake-photo '+photo;app.dataset.mobileView='reader';document.getElementById('reader').scrollTop=0;}
+function backToList(){app.dataset.mobileView='list';}
+function toggleSidebar(open){document.getElementById('sidebar').dataset.drawerOpen=String(open);}
+function toggleSaved(button){button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));button.style.color=button.getAttribute('aria-pressed')==='true'?'var(--color-accent)':'';}
+setTheme('system');
+</script>
+</body></html>

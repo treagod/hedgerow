@@ -1,0 +1,112 @@
+/* Forage visual design tokens — no CSS framework dependency. */
+:root {
+  color-scheme: light;
+  --color-canvas: #F7F6F1;
+  --color-surface: #FFFEFB;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-subtle: #F0F1E9;
+  --color-surface-active: #E7EAD8;
+  --color-text: #202820;
+  --color-text-muted: #5F6B61;
+  --color-text-faint: #677269;
+  --color-border: #DDE1D8;
+  --color-border-strong: #BBC8B8;
+  --color-border-input: #7F8D7E;
+  --color-accent: #365E43;
+  --color-accent-hover: #294D36;
+  --color-accent-foreground: #FFFFFF;
+  --color-accent-subtle: #E0E9D9;
+  --color-unread: #55834A;
+  --color-focus: #568F6B;
+  --color-danger: #AB403C;
+  --color-reader: #FFFEFB;
+  --shadow-panel: 0 12px 36px rgb(31 52 33 / 6%);
+
+  --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Fraunces, Georgia, "Times New Roman", serif;
+  --font-reading: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: clamp(2rem, 2.4vw, 2.75rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  --sidebar-width: 236px;
+  --feed-list-width: 392px;
+  --reader-measure: 710px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 64px;
+  --transition-fast: 140ms;
+  --transition-regular: 200ms;
+}
+
+/* Explicit manual override. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #101B16;
+  --color-surface: #17261E;
+  --color-surface-raised: #1C2D23;
+  --color-surface-subtle: #21342A;
+  --color-surface-active: #2C4332;
+  --color-text: #F1F3E9;
+  --color-text-muted: #AFBDAF;
+  --color-text-faint: #91A597;
+  --color-border: #355043;
+  --color-border-strong: #59745F;
+  --color-border-input: #648069;
+  --color-accent: #A5C58C;
+  --color-accent-hover: #BCD6A8;
+  --color-accent-foreground: #101B16;
+  --color-accent-subtle: #263E2D;
+  --color-unread: #B2D589;
+  --color-focus: #B5D7A5;
+  --color-danger: #FC9383;
+  --color-reader: #142319;
+  --shadow-panel: 0 12px 36px rgb(0 0 0 / 16%);
+}
+
+/* System theme, only when not forced to light/dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --color-canvas: #101B16;
+    --color-surface: #17261E;
+    --color-surface-raised: #1C2D23;
+    --color-surface-subtle: #21342A;
+    --color-surface-active: #2C4332;
+    --color-text: #F1F3E9;
+    --color-text-muted: #AFBDAF;
+    --color-text-faint: #91A597;
+    --color-border: #355043;
+    --color-border-strong: #59745F;
+    --color-border-input: #648069;
+    --color-accent: #A5C58C;
+    --color-accent-hover: #BCD6A8;
+    --color-accent-foreground: #101B16;
+    --color-accent-subtle: #263E2D;
+    --color-unread: #B2D589;
+    --color-focus: #B5D7A5;
+    --color-danger: #FC9383;
+    --color-reader: #142319;
+    --shadow-panel: 0 12px 36px rgb(0 0 0 / 16%);
+  }
+}
