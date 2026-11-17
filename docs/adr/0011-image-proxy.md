@@ -1,6 +1,6 @@
 # ADR-0011: Images go through a signed proxy
 
-Status: Proposed (2026-11-12). The owner asked for "image proxying or a clear ADR why not".
+Status: Accepted (2026-11-17). The owner asked for "image proxying or a clear ADR why not".
 
 ## Context
 Article images load from the publisher's server. Loaded directly they tell the publisher the
@@ -13,12 +13,13 @@ same-origin images are also the ones a service worker can cache for offline read
 Proxy them.
 
 - URL: `/img/<signature>/<base64url(original URL)>`. The signature is an HMAC-SHA256 of the URL with
-  a key derived from the secret key, truncated to 16 bytes, URL-safe base64. The sanitizer writes
-  these URLs (ADR-0010); list thumbnails use the same helper.
+  a key derived from the secret key (`hedgerow/image-proxy/v1`), truncated to 16 bytes, URL-safe
+  base64. Stored HTML keeps the original URLs; `Reader::ImageURL` signs them when a page is
+  rendered (ADR-0010). List thumbnails use the same helper on `entries.image_url`.
 - `Reader::ImageProxyHandler`:
   1. requires a signed-in user and a valid signature, otherwise 404;
-  2. fetches the original through `Fetching::SafeHTTP` (ADR-0009), 10 MB limit, sending no cookies
-     and no referrer;
+  2. fetches the original through `Fetching::SafeHTTP` (ADR-0009), 10 MB limit, 10 s deadline,
+     sending no cookies and no referrer;
   3. answers only if the upstream `Content-Type` is `image/jpeg`, `image/png`, `image/gif`,
      `image/webp`, `image/avif` or `image/svg+xml`, otherwise 404;
   4. streams the body with `Cache-Control: private, max-age=604800, immutable`,

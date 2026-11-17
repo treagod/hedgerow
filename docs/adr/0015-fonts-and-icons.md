@@ -1,6 +1,6 @@
 # ADR-0015: Self-hosted fonts, Lucide icons
 
-Status: Proposed (2026-11-12)
+Status: Accepted (2026-11-17)
 
 ## Decision
 **Fonts**
@@ -13,9 +13,10 @@ Status: Proposed (2026-11-12)
 
 **Icons**
 - Icons come from the `marten-lucide` shard (`treagod/marten-lucide`), a dependency in
-  `shard.yml`. Templates use `{% lucide "name" %}`; there are no inline SVG icons and no icon font.
-  If the shard's API differs from what this ADR assumes, its README wins.
-- The Lucide version is pinned exactly in `config/settings/base.cr`. Icons are downloaded by
+  `shard.yml` (ADR-0002). Templates use `{% lucide "name" %}`; there are no inline SVG icons and no
+  icon font. If the shard's API differs from what this ADR assumes, its README wins. Hedgerow does
+  not copy or re-test the shard's code.
+- The Lucide version is pinned exactly in `config/settings/base.cr` (1.37.0). Icons are downloaded by
   `bin/manage lucide sync` into a cache outside the repository; the image build runs the sync and
   copies the cache into the runtime image, as the shard's README describes.
 - Icon mapping from the design demo: bookmark → `bookmark`, search → `search`, check → `check`,

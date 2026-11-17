@@ -1,6 +1,6 @@
 # ADR-0022: Bring your own AI provider (Stage 4)
 
-Status: Proposed (2026-11-13). Decision only; nothing of it is built before Stage 4.
+Status: Accepted (2026-11-17). Decision only; nothing of it is built before Stage 4.
 
 ## Context
 Some users want help from a language model while reading: a summary, a translation, a question
@@ -38,27 +38,22 @@ ranking of the list, embeddings or semantic search, anything that runs for all u
 `Ai::Client` has two implementations behind one method,
 `complete(system : String, messages : Array(Message), max_output_tokens : Int32) : Completion`.
 
-| Adapter | Request | Covers |
-| --- | --- | --- |
-| `openai_compatible` | `POST <base_url>/chat/completions`, header `Authorization: Bearer <key>`, body `model`, `messages` (system as the first message), `max_tokens`, `stream: false`; text from `choices[0].message.content`; usage from `usage.prompt_tokens` / `usage.completion_tokens` | OpenAI (`https://api.openai.com/v1`), Mistral (`https://api.mistral.ai/v1`), Ollama and vLLM behind a proxy (`https://<host>/v1`), and any other server that implements this endpoint |
-| `anthropic` | `POST https://api.anthropic.com/v1/messages`, headers `x-api-key: <key>` and `anthropic-version: 2026-10-21`, body `model`, `system`, `messages`, `max_tokens`; text from the `content` blocks of type `text`; usage from `usage.input_tokens` / `usage.output_tokens`; `stop_reason` `max_tokens` means "cut off", `refusal` means "declined" | Anthropic (Claude) |
-
-- Neither adapter sends sampling parameters (`temperature`, `top_p`, `top_k`), thinking or effort
-  settings, tools or beta headers. Current Anthropic models reject sampling parameters on API
-  version `2026-10-21`, and different models accept different thinking settings; leaving them out
-  keeps one request shape that works with whatever model the user picks. Output length is set in
-  the prompt and capped by `max_tokens`.
+- `openai_compatible`: the chat-completions shape, with a base URL. Covers OpenAI, Mistral, Ollama
+  and vLLM behind a proxy, and any other server that implements it.
+- `anthropic`: Anthropic's Messages API (Claude).
+- One request shape per adapter: system prompt, messages and an output cap. No sampling
+  parameters, thinking or effort settings, tools or beta headers, so the request works with
+  whatever model the user picks; output length is set in the prompt and capped by the output
+  limit.
 - Settings form: a provider preset (OpenAI, Anthropic, Mistral, "OpenAI-compatible (custom)")
   fills the base URL; the custom preset takes any HTTPS base URL. The model is chosen from the
-  list the provider returns (`GET <base_url>/models` for both adapters; Anthropic's is
-  `GET /v1/models` with the same headers). The Anthropic preset pre-selects `claude-opus-5-5`.
-  No other model id is hard-coded.
-- "Test connection" makes the `/models` call and shows either the model list or the provider's
-  error message.
-- Anthropic's server-side refusal fallbacks are a beta feature and are not used: the user picked
-  the model, and a refusal is shown as such.
-- The exact request and response shapes, including streaming events, are checked against each
-  provider's live documentation in Phase 4.1 and pinned by recorded fixtures.
+  list the provider returns; "Test connection" makes that list call and shows either the models or
+  the provider's error message. At most one model id per preset is hard-coded, as the pre-selection.
+- Server-side features of a provider that change the answer behind the user's back (refusal
+  fallbacks to another model, beta features) are not used: the user picked the model, and a
+  refusal is shown as such.
+- Endpoints, headers, field names, the pre-selected models and the limits in §8 are pinned in
+  §10 and checked in Phase 4.1.
 
 ### 4. Keys
 - Stored in `ai_providers.api_key_encrypted` with `Marten::Core::Encryptor` (AES-256-CBC, signed with
@@ -77,18 +72,19 @@ ranking of the list, embeddings or semantic search, anything that runs for all u
   variable.
 
 ### 5. Network
-- Every AI request goes through `Fetching::SafeHTTP` (ADR-0009, unchanged), called with
+- Every AI request goes through `Fetching::SafeHTTP` (ADR-0009) with a 60 s deadline, called with
   `https_only: true`, `allow_private: false` and `max_redirects: 0`. HTTPS only; no private,
-  loopback, link-local or other non-public target, **even when** `HEDGEROW_ALLOW_PRIVATE_NETWORKS`
-  is `true`: that switch exists for LAN feeds, and AI requests carry a credential.
+  loopback, link-local or other non-public target, **even when** it is listed in
+  `HEDGEROW_ALLOWED_PRIVATE_NETWORKS`: that list exists for LAN feeds, and AI requests carry a
+  credential.
 - A base URL that resolves to a non-public address is rejected when the settings are saved and
   again at every request, with the message "Hedgerow can only reach AI providers on the public
   internet over HTTPS." The same message for every blocked address, so the form cannot be used to
   map an internal network.
 - Models on a home network or on the Hedgerow host itself are out of scope for now. **Deferred
   option:** `HEDGEROW_AI_ALLOWED_PRIVATE_HOSTS`, a comma-separated list of `host:port` the admin
-  allows despite a private address (still HTTPS). It would reuse the same exception mechanism the
-  test suite uses for its fixture server (ADR-0020). Not built until someone needs it.
+  allows despite a private address (still HTTPS). It would reuse the allowlist check of ADR-0009
+  with its own list. Not built until someone needs it.
 - README section "Using a self-hosted model": put Ollama or vLLM behind a reverse proxy (Caddy
   example) on a public name with TLS; require a bearer token at the proxy (Ollama has no
   authentication of its own) or use vLLM's `--api-key`; never expose the model port directly;
@@ -122,14 +118,14 @@ ranking of the list, embeddings or semantic search, anything that runs for all u
 ### 8. Limits, timeouts, streaming
 | Limit | Value |
 | --- | --- |
-| Connect / whole request | 10 s / 60 s |
+| Connect / whole request | 10 s / 60 s (ADR-0009) |
 | Response body | 1 MB |
-| Input text | summary and Q&A 60,000 characters; translation 30,000 characters. Longer articles are cut at a block boundary, and the result says "Based on the first N % of the article". |
-| `max_tokens` | summary 1,500; translation 12,000; answer 1,500; filter 16 |
+| Input text | capped per task; longer articles are cut at a block boundary, and the result says "Based on the first N % of the article". Values in §10 |
+| Output | capped per task (`max_output_tokens`); values in §10 |
 | Q&A history | the last 6 turns |
-| Requests per user | 60 per hour (`HEDGEROW_AI_REQUESTS_PER_HOUR`), smart filters included |
-| Smart filters | at most 5 active per user; at most 200 entries per user per day are classified, the rest are skipped and counted |
-| User's own cap | optional monthly token limit on `/settings`; when reached, AI buttons are disabled until the month ends |
+| Button requests (use cases 1–3) | 60 per user and hour (`HEDGEROW_AI_REQUESTS_PER_HOUR`) |
+| Smart filters, a separate budget | at most 5 active per user; at most 200 entries per user and day are classified (`HEDGEROW_AI_FILTER_ENTRIES_PER_DAY`), the rest are skipped and counted. Filter requests never use up the button budget, so a busy feed cannot lock the user out of "Summarize" |
+| User's own cap | optional monthly token limit on `/settings`, over buttons and filters together; when reached, AI buttons are disabled and filters pause until the month ends |
 
 - Usage is counted from the provider's response in `ai_usage_days` and shown on `/settings`
   ("This month: 41 requests, 120k input / 9k output tokens"). Hedgerow does not compute prices;
@@ -158,6 +154,22 @@ ranking of the list, embeddings or semantic search, anything that runs for all u
 
 All of them hang off `user_id` and `entry_id` with cascading deletes. Stage 1 to 3 tables need no
 change: filters act through the existing `user_entries.read` and `starred`.
+
+### 10. Verify in Phase 4.1
+Starting values, written down in November 2026. Phase 4.1 checks each against the provider's live
+documentation, records fixtures, and changes this section, not the decisions above, when they
+differ.
+
+| Item | Starting value |
+| --- | --- |
+| `openai_compatible` request | `POST <base_url>/chat/completions`, `Authorization: Bearer <key>`, body `model`, `messages` (system as the first message), `max_tokens`, `stream: false`; text from `choices[0].message.content`; usage from `usage.prompt_tokens` / `usage.completion_tokens` |
+| `anthropic` request | `POST https://api.anthropic.com/v1/messages`, headers `x-api-key` and `anthropic-version: 2026-10-21` (current; sampling parameters are rejected on it), body `model`, `system`, `messages`, `max_tokens`; text from the `content` blocks of type `text`; usage from `usage.input_tokens` / `usage.output_tokens`; `stop_reason` `max_tokens` = "cut off", `refusal` = "declined" |
+| Model list | `GET <base_url>/models`; Anthropic `GET /v1/models` with the same headers |
+| Base URLs | OpenAI `https://api.openai.com/v1`, Mistral `https://api.mistral.ai/v1` |
+| Pre-selected model | Anthropic preset: `claude-opus-5-5`; the others: none |
+| Input text | summary and Q&A 60,000 characters; translation 30,000 characters |
+| `max_tokens` | summary 1,500; translation 12,000; answer 1,500; filter 16 |
+| Streaming events (deferred) | the provider's SSE event names, if streaming is built |
 
 ## Consequences
 - Two adapters and one HTTP path. A provider with neither shape (for example a native Gemini API)

@@ -1,6 +1,6 @@
 # ADR-0007: Background fetching from a database-backed schedule
 
-Status: Proposed (2026-11-12)
+Status: Accepted (2026-11-17)
 
 ## Context
 Feeds must be fetched without anyone looking at the page. The owner wants no Redis or Dragonfly if
@@ -13,23 +13,44 @@ No job queue and no extra service. The schedule lives in the `feeds` table.
 - `feeds.next_fetch_at` says when a feed is due. `feeds.locked_until` (never null, default 1970) says
   who is working on it.
 - **Worker loop** (`Fetching::Worker#run`, every 10 s):
-  1. Select up to 20 feeds with `active = true`, at least one subscription, and
-     `next_fetch_at <= now`, oldest first.
-  2. Claim each: `Feed.filter(id: id, locked_until__lte: now).update(locked_until: now + 5.minutes)`.
-     An affected-row count of 1 means this worker owns the feed; 0 means another worker took it.
-  3. Fetch claimed feeds with at most `HEDGEROW_FETCH_CONCURRENCY` (default 4) fibers, never two
-     requests to one host at the same time.
-  4. Store the result and the next due time (ADR-0008) and set `locked_until` back to 1970.
+  1. Select up to 20 feeds with `active = true`, at least one subscription, `next_fetch_at <= now`
+     and `locked_until <= now`, oldest first.
+  2. Hand them to at most `HEDGEROW_FETCH_CONCURRENCY` (default 4) fibers, never two requests to
+     one host at the same time. A feed waits unclaimed until a fiber and its host are free.
+  3. Claim each feed **right before its fetch starts**:
+     `Feed.filter(id: id, active: true, next_fetch_at__lte: now, locked_until__lte: now)
+     .update(locked_until: now + 5.minutes)`. An affected-row count of 1 means this worker owns the
+     feed; 0 means another worker took it, or already fetched it and moved `next_fetch_at` on. The
+     claim repeats the due check because the selection in step 1 can be stale. One fetch takes at
+     most 30 s (ADR-0009), so 5 minutes covers fetch, parse and store with room to spare.
+  4. Fetch, then store the result and the next due time (ADR-0008) and set `locked_until` back to
+     1970. No transaction is open during the fetch (ADR-0005).
 - A worker that dies leaves a lock that expires after 5 minutes. Nothing else needs recovery.
 - **Two ways to run it**, chosen by `HEDGEROW_WORKER`:
   - `inline` (default): the web process starts the loop in a fiber. One container is a complete
     Hedgerow.
   - `external`: the web process does not fetch; `bin/manage worker` runs the loop as its own
     process (its own Meridian role, ADR-0016).
-- **Things that do not wait for the loop**: adding a subscription fetches the feed inside the
-  request (10 s limit) so the user gets an error or entries at once. OPML import and the "Refresh"
-  button only set `next_fetch_at = now`.
-- Once a day the loop runs the cleanup from ADR-0006.
+- **Things that do not wait for the loop**: adding a subscription fetches a new feed inside the
+  request (10 s limit, ADR-0009) so the user gets an error or entries at once. The fetch happens
+  before any row is written; the feed row, its entries and the subscription are then inserted in
+  one transaction (ADR-0005), so no worker can see the feed while it is fetched. Two requests for
+  the same new URL both fetch; the second insert meets the unique `url_key` (ADR-0027) and uses the
+  first row. An existing feed is not fetched again, except an inactive one, which the request
+  claims like step 3 without the due and active checks (ADR-0027). OPML import and the "Refresh"
+  button only set `next_fetch_at = now` ("Refresh" on an inactive feed also reactivates it,
+  ADR-0008).
+- **Extraction (Stage 2)** uses the same pattern on `entries`: claim with
+  `Entry.filter(id: id, extraction_status: "pending", extraction_locked_until__lte: now)
+  .update(extraction_locked_until: now + 2.minutes)`. The worker and the lazy reader frame
+  (ADR-0012) both claim this way, so an entry is never extracted twice at once; a frame that loses
+  the claim shows the feed content with "Full text is being loaded" and a link to reload the frame.
+  A network error, timeout or 5xx adds 1 to `extraction_attempts` and sets
+  `extraction_locked_until = now + 30.minutes × attempts`, which doubles as "not before"; the third
+  failure sets `failed`. When `Feeds::Ingest` sees an entry's content change and the entry
+  qualifies for extraction (ADR-0012), it sets the status back to `pending` with 0 attempts, at
+  most once per 24 h per entry (`extracted_at`); the old `extracted_html` is shown until replaced.
+- Once a day the loop runs the cleanup from ADR-0025.
 
 ## Consequences
 - Several workers, or two web containers during a blue/green deploy, are safe: the claim is atomic

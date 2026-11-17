@@ -1,6 +1,6 @@
 # ADR-0001: Name and scope
 
-Status: Proposed (2026-11-12). Name accepted by the owner on 2026-11-12.
+Status: Accepted (2026-11-17). Name accepted by the owner on 2026-11-12.
 
 ## Context
 The working name "Forage" collides with a self-hosted RSS reader PWA of the same name

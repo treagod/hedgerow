@@ -26,6 +26,7 @@ with [Meridian](https://meridian-deploy.dev/) or as a single container.
   `published_at` in `user_entries` only through `Feeds::Ingest` (ADR-0006, 0018).
 - SQL must run on SQLite and PostgreSQL: the ORM first, raw SQL only in `src/apps/*/queries.cr`,
   backend-specific SQL only in `src/db/dialect.cr` (ADR-0005). No `execute_sql` in migrations.
+- No network request inside a database transaction: fetch first, then write (ADR-0005).
 - No user-visible text outside `src/locales/en.yml` and `de.yml` (ADR-0014).
 - No inline `<script>` (except the nonce'd importmap), no `style="…"`, no `on…=` attributes
   (ADR-0017).
@@ -46,6 +47,7 @@ with [Meridian](https://meridian-deploy.dev/) or as a single container.
 ```bash
 podman compose up -d        # PostgreSQL 18 on :5434 (hedgerow, hedgerow_test, hedgerow_e2e)
 bin/setup                   # shards, lucide sync, tmp/, migrations (SQLite in ./tmp by default)
+bin/manage create_admin you@example.test   # the only way to get the first admin (ADR-0004)
 bin/dev                     # http://127.0.0.1:8000, /health answers "ok"
 npm ci && npx playwright install chromium    # Node 20+, only for Playwright
 bin/test-all                # specs on SQLite and PostgreSQL, then Playwright on both

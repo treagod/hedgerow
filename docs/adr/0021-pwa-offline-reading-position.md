@@ -1,6 +1,6 @@
 # ADR-0021: Installable PWA, offline reading, reading position (Stage 3)
 
-Status: Proposed (2026-11-12)
+Status: Accepted (2026-11-17)
 
 ## Decision
 **Install**
@@ -27,24 +27,49 @@ Status: Proposed (2026-11-12)
 - State changes made offline (opening an entry marks it read; star, unstar, mark unread; reading
   position) are written to an IndexedDB queue by the service worker and replayed in order when a
   request succeeds again, on the `online` event, and on every page load. Where Background Sync
-  exists it triggers the replay too. Replays use the same CSRF header as other fetches.
+  exists it triggers the replay too.
+- **CSRF on replay**: queued requests store no token, because it may be stale by the time they
+  are sent. A replay is started by a page: the `offline` controller posts the page's current
+  `<meta name="csrf-token">` to the service worker with the "replay" message, and the worker sends
+  it as `X-CSRFToken` (ADR-0017) on every request of that run; cookies go along as for any
+  same-origin fetch. A Background Sync event without an open page asks an open window for the
+  token (`clients.matchAll`) and, when there is none, waits for the next page load. A 403 stops the
+  run and keeps the queue for the next page load; a 404 drops that one item.
+
+**Accounts on one device**
+- Entry URLs are the same for every user (feeds are shared, ADR-0006), so cached pages and queued
+  changes must never cross accounts. The service worker stores the user id they belong to.
+- On every page load the `offline` controller sends the worker the signed-in user's id (rendered
+  as `data-user-id` on `<body>`). If it differs from the stored id, the worker deletes the entry
+  cache, the cached list pages and the queue, then stores the new id. Replay runs only after this
+  check, and never without a known user. This covers sign-out, session expiry and a password
+  change that ends the session (ADR-0017).
+- The `POST /sign-out` response sends `Clear-Site-Data: "cache", "storage"`, which also works
+  without JavaScript. The check above stays, because a session can end without signing out.
 
 **Reading position**
 - Stored per user and entry: `user_entries.reading_anchor` (index of the content block at the top
-  of the viewport, counted over the reader's direct children) and `reading_progress` (0–1000,
-  for display), plus `position_updated_at`.
-- The `reading-position` controller sends both at most every 5 s while the reader scrolls and on
-  `visibilitychange` to hidden, via `POST /entries/<id>/position` with `keepalive`. Last write wins
-  by server time.
-- On open the server renders `data-reading-anchor`; the controller scrolls that block into view and
-  announces "Continued at 40 %" in a polite live region. Anchoring to a block, not to a pixel
-  offset, gives the same place on a phone and a desktop.
+  of the viewport, counted over the reader's direct children), `reading_source` (`feed` or `full`:
+  whether the index counts the feed content or the extracted full text, ADR-0012),
+  `reading_progress` (0–1000, for display) and `position_updated_at`.
+- The `reading-position` controller sends all three plus `at`, the client's time of the reading,
+  at most every 5 s while the reader scrolls and on `visibilitychange` to hidden, via
+  `POST /entries/<id>/position` with `keepalive`. The server stores the write only when `at` is
+  newer than `position_updated_at` and then sets `position_updated_at = at`; an `at` more than
+  5 minutes ahead of the server clock is taken as the server's time. So a position replayed late
+  from an offline phone never overwrites a newer one from the desktop.
+- On open the server renders `data-reading-anchor` and `data-reading-source`; the controller scrolls
+  that block into view and announces "Continued at 40 %" in a polite live region. When the reader
+  shows the other source than the one stored (full text arrived since), it scrolls to the same
+  progress fraction instead. Anchoring to a block, not to a pixel offset, gives the same place on a
+  phone and a desktop.
 - Progress is shown with a `<progress>` element (no style attribute, ADR-0017).
 
 **Touch and mobile reading**
 - `swipe` controller in the reader: a horizontal swipe of at least 80 px, at most 30° off the
   horizontal, not starting within 24 px of a screen edge (the system back gesture), follows the
-  reader's next/previous link. The links are visible buttons too; `j`/`k` do the same.
+  reader's next/previous link (ADR-0003, built in Phase 1.4). The links are visible buttons too;
+  `j`/`k` do the same. Without a link in that direction the swipe does nothing.
 - The reader toolbar hides while scrolling down and returns on scrolling up (design system rule),
   in the `reading-position` controller, which already listens to scroll.
 
@@ -62,5 +87,7 @@ every statement is checked on a current device in Phase 3.4 and dated):
 
 ## Consequences
 - Offline is "the last lists you opened, and their newest unread articles", not a full mirror.
+- When a session expires without sign-out, its saved articles stay readable offline on that device
+  until someone signs in online. Offline reading needs data on the device; that is the trade.
 - The `GET` that marks an entry read must keep honouring the precache header, or prefetching would
   mark everything read. A spec guards it.

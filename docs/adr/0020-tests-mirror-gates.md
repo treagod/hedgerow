@@ -1,6 +1,6 @@
 # ADR-0020: Tests prove the gates, on both databases and every breakpoint
 
-Status: Proposed (2026-11-12)
+Status: Accepted (2026-11-17)
 
 ## Decision
 **Every gate in `docs/PLAN.md` is a command that passes or fails.** A box is ticked only when the
@@ -18,7 +18,10 @@ same method for the fixture server's port at boot; production settings never do.
 **Both databases**: `bin/test-all` runs
 1. `crystal spec` with `DATABASE_URL=sqlite://./tmp/test.db?…`,
 2. `crystal spec` with `DATABASE_URL=postgres://hedgerow@localhost:5434/hedgerow_test`,
-3. Playwright against a server on each of the two.
+3. Playwright with the full project matrix below against a server on SQLite,
+4. Playwright against a server on PostgreSQL with only the functional subset: the `desktop-light`
+   and `no-js-desktop` projects, no screenshots. The layout and theme matrix does not depend on
+   the database; queries, transactions and claims do.
 It stops at the first failure and prints which backend failed. Specs that are specific to one
 backend do not exist (ADR-0005).
 
@@ -26,10 +29,15 @@ backend do not exist (ADR-0005).
 - Projects: `desktop` 1440×900, `tablet` 1024×768, `phone` 390×844 with touch, each in `light`
   and `dark` (set through the user's theme setting, and once through `colorScheme` emulation with
   the setting on `system`). Boundary checks at 1199/1200 and 767/768 px assert the column count.
+  Stage 3 adds `phone-webkit` (the phone suites in WebKit, the closest emulation of iOS Safari;
+  real devices are still checked by hand, ADR-0021).
 - One `no-js` project (`javaScriptEnabled: false`, desktop and phone) runs the core flow: sign in,
   add feed, open entry, star, mark unread, sign out.
 - `@axe-core/playwright` runs on every page in the flow, in both themes, rule set `wcag2aa`; any
-  violation fails.
+  violation fails. **Before Phase 1.0** the owner runs axe's `color-contrast` rule over
+  `docs/design-system/demo.html` in both themes. Failing token pairs are fixed in the design system
+  or listed in this ADR as known exceptions; otherwise every gate from Phase 1.0 on fails on them,
+  and a phase may not edit the design system.
 - Screenshots of each page in each project go to `tmp/screenshots/<project>/<page>.png`. They are
   for review, not compared pixel by pixel.
 - The server under test runs with a seeded database and the fixture server as its only feed

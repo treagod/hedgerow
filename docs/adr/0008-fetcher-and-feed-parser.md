@@ -1,6 +1,6 @@
 # ADR-0008: Our own fetcher and feed parser
 
-Status: Proposed (2026-11-12)
+Status: Accepted (2026-11-17)
 
 ## Context
 The spike (`docs/spike-readability.md`) tried `kritoke/fetcher.cr`. It builds and is maintained, but
@@ -15,8 +15,9 @@ Write both, on the standard library.
 **Fetcher** (`Fetching::SafeHTTP`, used for feeds, pages and images; SSRF rules in ADR-0009)
 - User-Agent: `Hedgerow/<version> (feed reader; +<HEDGEROW_CONTACT_URL>)`; the part after the
   semicolon is omitted when the variable is unset. Never a browser string.
-- Limits: connect 10 s, read 20 s, 30 s for the whole request including redirects; at most 5
-  redirects; body at most 5 MB for feeds and pages, 10 MB for images. Exceeding one is an error.
+- Limits: connect 10 s, read 20 s, and a whole-request deadline including redirects that each
+  caller sets (ADR-0009: 30 s in the worker, 10 s inside a web request); at most 5 redirects; body
+  at most 5 MB for feeds and pages, 10 MB for images. Exceeding one is an error.
 - Returns status, headers, body, the final URL and the redirect chain.
 - UTF-8 bodies are never transcoded (the spike lost characters doing that); other charsets are
   converted, falling back to UTF-8 with invalid bytes replaced.
@@ -26,15 +27,22 @@ Write both, on the standard library.
 
 **Parser** (`Fetching::FeedParser`): RSS 2.0, RSS 1.0 (RDF), Atom 1.0 with `XML` (options `NONET`,
 no entity substitution, no recover mode), JSON Feed 1.0/1.1 with `JSON`. Output is one struct for
-all formats: feed title, site URL, entries (guid, URL, title, author, content HTML, summary,
-published time, image URL from `media:thumbnail`, `media:content`, an image enclosure, or the first
-`<img>` in the content). Relative URLs are resolved against the entry URL.
+all formats: feed title, site URL, language (RSS `<language>`, Atom `xml:lang` on the root, JSON
+Feed `language`), entries (guid, URL, title, author, content HTML, summary, published time, image
+URL from `media:thumbnail`, `media:content`, an image enclosure, or the first `<img>` in the
+content). Relative URLs in an entry are resolved against the entry URL; when that is missing or
+itself relative, against the feed's site URL; when that is missing too, against the feed URL
+(after redirects). A relative site URL is resolved against the feed URL. Only the 200 newest items
+are passed on (ADR-0025).
 
 **Discovery** (`Fetching::Discovery`), in this order, each candidate confirmed by parsing it:
 the URL itself; `<link rel="alternate">` with a feed type; `<a href>` that looks like a feed
 (`/feed`, `/rss`, `/atom`, `.xml`, `.rss`, `.atom`); the paths `/feed`, `/feed.xml`, `/rss`,
 `/rss.xml`, `/atom.xml`, `/index.xml`, `/feed.json`. A bare host without a DNS record is retried
-with `www.`.
+with `www.`. Discovery stops at the first step that confirms at least one feed; within that step at
+most 5 candidates are tried, and when several are confirmed the user chooses. The whole discovery,
+every request included, shares one 10 s deadline (ADR-0009); when it runs out the user gets
+"No feed found in time".
 
 **After each fetch** (`base` = `HEDGEROW_FETCH_INTERVAL_MINUTES`, default 30)
 
@@ -46,9 +54,14 @@ with `www.`.
 | 410 | +1 | never: `active = false` |
 
 - A chain that starts with 301 or 308 and ends in a parsable feed replaces `feeds.url` with the
-  final URL, unless another feed already has that URL. 302 and 307 never change it.
+  final URL (normalized, ADR-0027), unless another feed already has its `url_key`. 302 and 307
+  never change it.
 - `last_error` keeps a short class name (`dns`, `timeout`, `gone`, `not-a-feed`, …) and
   `last_success_at` the last good fetch. From 10 consecutive failures on, the UI flags the feed.
+- **410 is not final.** The feed edit page of a deactivated feed says "This feed is gone (since
+  <date>)" with a "Try again" button; it posts to `/feeds/<id>/refresh`, which sets `active =
+  true`, `failure_count = 0` and `next_fetch_at = now`. Any subscriber can press it.
+  Subscribing to a deactivated feed fetches it inline and tells the user the result (ADR-0027).
 
 **robots.txt**: feeds a user subscribed to are fetched regardless of robots.txt, as every feed
 reader does: the user asked for that URL, and GitHub, for one, disallows `/*.atom` for all agents

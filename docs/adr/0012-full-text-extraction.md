@@ -24,7 +24,8 @@ on 3. Mozilla's own implementation lost every code block on two articles.
 - **Where it runs**: the worker extracts entries with `extraction_status = "pending"` after
   ingest, at most one request per host at a time. If a user opens an entry that is still pending,
   a lazy `<turbo-frame src="/entries/<id>/full-text">` does it inside that request (10 s limit).
-  The result is stored on the shared entry, so it is fetched once for all users.
+  The result is stored on the shared entry, so it is fetched once for all users. (Claim, retries
+  and re-extraction: ADR-0007; the deadline: ADR-0009.)
 - **Pipeline** for one entry: check robots.txt for the page (cached per host for 24 h; disallowed
   means `extraction_status = "blocked"`); fetch through `SafeHTTP`; look for paywall signals;
   extract; sanitize (ADR-0010); store `extracted_html` and `extraction_status = "ok"`. Under 200
