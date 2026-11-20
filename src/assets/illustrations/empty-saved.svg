@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" fill="none" role="img" aria-labelledby="title desc">
+<title id="title">Nothing saved yet</title><desc id="desc">A neatly stacked set of reading pages with a green bookmark and small plant.</desc>
+<ellipse cx="157" cy="182" rx="104" ry="12" fill="#A6B99C" opacity=".17"/>
+<rect x="83" y="67" width="155" height="102" rx="10" fill="#BBCDB4" transform="rotate(5 83 67)"/>
+<rect x="70" y="71" width="160" height="101" rx="10" fill="#E1EADB" transform="rotate(-5 70 71)" stroke="#A9C0A2" stroke-width="2"/>
+<rect x="79" y="58" width="164" height="105" rx="10" fill="#F9F8EF" stroke="#93A990" stroke-width="2"/>
+<path d="M187 57h29v65l-14.5-12-14.5 12V57Z" fill="#557F5B"/>
+<path d="M106 99h55M106 111h66M106 123h52M106 135h65" stroke="#BECDB7" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M248 165c1-20 5-31 13-47" stroke="#598161" stroke-width="3" stroke-linecap="round"/><path d="M258 134c-21 1-27-9-26-23 15-1 26 6 26 23Z" fill="#82A976"/><path d="M257 137c11-17 22-18 32-13-7 13-18 17-32 13Z" fill="#64966B"/>
+</svg>

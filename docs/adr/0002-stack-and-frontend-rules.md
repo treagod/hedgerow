@@ -2,13 +2,23 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-20 (Phase 1.0 review, at the owner's request): the Shards bullet required a
+commit "on `main` at or after `6179eb89`". No such commit exists: `6179eb89` is only on the branch
+`fix-template-query-params-segfault` (PR #448, unmerged), and `main`'s head `b4937ace` (0.7.2) does
+not contain it. The bullet now states the real pin and the local patch.
+
 ## Context
 The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo and marten-stimulus.
 `docs/design-system/` is the visual spec (v0.2).
 
 ## Decision
-- **Shards**: `marten` pinned to a commit on `main` at or after `6179eb89` (0.7.1 plus the fix for
-  the query-parameter crash in templates), never a floating branch. `marten_turbo` 0.4.0 (`tag:`,
+- **Shards**: `marten` pinned to a commit on `main` (in `shard.yml` and `shard.override.yml`, since
+  the companion shards declare version ranges a commit pin does not satisfy), never a floating
+  branch. The fix for the query-parameter crash in templates (`6179eb89`, PR
+  martenframework/marten#448) is not on `main` yet; until it is merged, Hedgerow carries it as a
+  local patch in `src/ext/marten_query_params_template_fix.cr` with Marten's own specs. Once #448
+  is merged: re-pin to a `main` commit that contains it and delete the patch and its spec.
+  `marten_turbo` 0.4.0 (`tag:`,
   its tags have no `v` prefix), `marten_stimulus` ~> 0.1.1 with `marten_importmap`, `marten_auth`
   (ADR-0004), `marten_throttle` ~> 0.2.0 (ADR-0017), `marten_lucide` (`treagod/marten-lucide`,
   ADR-0015), `sqlite3` and `pg` (ADR-0005), `lexbor` ~> 3.6 and `sanitize` pinned by commit

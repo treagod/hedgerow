@@ -1,0 +1,41 @@
+name: hedgerow
+version: 0.1.0
+
+authors:
+  - Hedgerow Contributors
+
+crystal: ">= 1.21.0"
+
+license: AGPL-3.0-or-later
+
+dependencies:
+  # Marten main (ADR-0002), also in shard.override.yml. Plus a local copy of 6179eb89 (PR #448) in
+  # src/ext/marten_query_params_template_fix.cr until #448 is merged; then re-pin and delete it.
+  marten:
+    github: martenframework/marten
+    commit: b4937ace4f8daf7d177d31b9c0431bcb26164680
+  marten_turbo:
+    github: treagod/marten-turbo
+    tag: "0.4.0"
+  marten_stimulus:
+    github: treagod/marten-stimulus
+    version: ~> 0.1.1
+  marten_auth:
+    github: martenframework/marten-auth
+    version: ~> 0.2.1
+  marten_throttle:
+    github: treagod/marten-throttle
+    version: ~> 0.2.0
+  marten_lucide:
+    github: treagod/marten-lucide
+    tag: "0.1.0"
+  sqlite3:
+    github: crystal-lang/crystal-sqlite3
+  pg:
+    github: will/crystal-pg
+  lexbor:
+    github: kostya/lexbor
+    version: ~> 3.6
+  sanitize:
+    github: straight-shoota/sanitize
+    commit: c17d933fed22c6d3d615cca91a895166414389af

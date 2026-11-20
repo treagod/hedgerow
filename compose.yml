@@ -1,0 +1,22 @@
+# Development and test PostgreSQL only (ADR-0005, ADR-0024).
+# Not for production; self-hosting uses deploy/compose.yml (Phase 1.6).
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    environment:
+      POSTGRES_DB: hedgerow
+      POSTGRES_USER: hedgerow
+      POSTGRES_PASSWORD: hedgerow
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./config/docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-U", "hedgerow"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  pgdata:

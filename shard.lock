@@ -1,0 +1,63 @@
+# NOTICE: This lockfile contains some overrides from shard.override.yml
+version: 2.0
+shards:
+  db:
+    git: https://github.com/crystal-lang/crystal-db.git
+    version: 0.15.0
+
+  i18n:
+    git: https://github.com/crystal-i18n/i18n.git
+    version: 0.2.2
+
+  importmap:
+    git: https://github.com/treagod/importmap.git
+    version: 0.2.0
+
+  lexbor:
+    git: https://github.com/kostya/lexbor.git
+    version: 3.6.4
+
+  marten: # Overridden
+    git: https://github.com/martenframework/marten.git
+    version: 0.7.1+git.commit.b4937ace4f8daf7d177d31b9c0431bcb26164680
+
+  marten_auth:
+    git: https://github.com/martenframework/marten-auth.git
+    version: 0.2.1
+
+  marten_importmap:
+    git: https://github.com/treagod/marten-importmap.git
+    version: 0.1.2
+
+  marten_lucide:
+    git: https://github.com/treagod/marten-lucide.git
+    version: 0.1.0+git.commit.91c21a97de206d2bb4dfe53a57c8a12b50a015ae
+
+  marten_stimulus:
+    git: https://github.com/treagod/marten-stimulus.git
+    version: 0.1.1
+
+  marten_throttle:
+    git: https://github.com/treagod/marten-throttle.git
+    version: 0.2.0
+
+  marten_turbo:
+    git: https://github.com/treagod/marten-turbo.git
+    version: 0.4.0+git.commit.98412c286ee4ef084e61d84df65a77bd8f2a2ac4
+
+  msgpack:
+    git: https://github.com/crystal-community/msgpack-crystal.git
+    version: 1.3.5
+
+  pg:
+    git: https://github.com/will/crystal-pg.git
+    version: 0.31.0
+
+  sanitize:
+    git: https://github.com/straight-shoota/sanitize.git
+    version: 0.1.0+git.commit.c17d933fed22c6d3d615cca91a895166414389af
+
+  sqlite3:
+    git: https://github.com/crystal-lang/crystal-sqlite3.git
+    version: 0.24.0
+

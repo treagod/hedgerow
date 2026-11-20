@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 118" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Forage landscape, light</title>
+  <desc id="desc">Layered soft green hills and a small grove of pine trees below a warm rising sun.</desc>
+  <defs>
+    <linearGradient id="hillBack" x1="0" y1="45" x2="0" y2="118" gradientUnits="userSpaceOnUse"><stop stop-color="#CCD9C3"/><stop offset="1" stop-color="#A8C2AA"/></linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="73" x2="0" y2="118" gradientUnits="userSpaceOnUse"><stop stop-color="#AFC5A9"/><stop offset="1" stop-color="#90AC96"/></linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="85" x2="0" y2="118" gradientUnits="userSpaceOnUse"><stop stop-color="#869F85"/><stop offset="1" stop-color="#657E6C"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#F7D99B" stop-opacity=".52"/><stop offset="1" stop-color="#F7D99B" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="227" cy="49" r="31" fill="url(#glow)"/><circle cx="227" cy="49" r="13" fill="#F5DCA6"/>
+  <path d="M0 78C35 54 57 59 89 75s49 12 79-1c32-14 53-7 74 2 20 8 41 6 58-7v49H0Z" fill="url(#hillBack)"/>
+  <path d="M0 93c31-12 58-8 78 2 24 12 40 8 64-4 35-17 62-12 87 0 24 12 47 3 71-9v36H0Z" fill="url(#hillMid)"/>
+  <path d="M0 108c34-21 64-19 98-4 22 10 43 6 64-4 33-16 53-10 79 4 21 11 42 4 59-4v18H0Z" fill="url(#hillFront)"/>
+  <g fill="#486B58">
+    <path d="M33 107V62" stroke="#486B58" stroke-width="2.5" stroke-linecap="round"/><path d="m33 61-15 21h8l-12 15h38L40 82h9L33 61Z"/>
+    <path d="M55 109V70" stroke="#486B58" stroke-width="2" stroke-linecap="round"/><path d="m55 70-12 18h6l-10 13h32L61 88h6L55 70Z"/>
+    <path d="M14 114V82" stroke="#486B58" stroke-width="2" stroke-linecap="round"/><path d="M14 82 5 96h5l-9 12h27l-8-12h4L14 82Z"/>
+  </g>
+  <g fill="#739378" opacity=".96"><path d="M77 117V91" stroke="#739378" stroke-width="2"/><path d="m77 91-7 12h4l-7 10h20l-7-10h4L77 91Z"/><path d="M97 117v-21" stroke="#739378" stroke-width="2"/><path d="m97 96-6 10h3l-6 8h18l-6-8h3l-6-10Z"/></g>
+  <path d="M0 117h300" stroke="#587864" stroke-opacity=".35"/>
+</svg>

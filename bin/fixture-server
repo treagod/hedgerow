@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+mkdir -p tmp
+
+if [[ ! -x tmp/fixture-server ]] || \
+   [[ spec/support/fixture_server.cr -nt tmp/fixture-server ]] || \
+   [[ spec/support/fixture_server_cli.cr -nt tmp/fixture-server ]]; then
+  crystal build spec/support/fixture_server_cli.cr -o tmp/fixture-server
+fi
+
+exec ./tmp/fixture-server

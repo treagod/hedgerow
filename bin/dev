@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+mkdir -p bin tmp
+
+export MARTEN_ENV="${MARTEN_ENV:-development}"
+export PORT="${PORT:-8000}"
+
+crystal build src/server.cr -o bin/server
+exec ./bin/server

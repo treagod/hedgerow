@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+IMAGE="localhost/hedgerow:smoke"
+CONTAINER="hedgerow-smoke-$$"
+VOLUME="hedgerow-smoke-data-$$"
+PORT="${SMOKE_PORT:-18000}"
+
+cleanup() {
+  podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  podman volume rm -f "$VOLUME" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+echo "==> Building container image ($IMAGE)..."
+podman build -f Containerfile -t "$IMAGE" .
+
+echo "==> Creating fresh volume ($VOLUME) and starting read-only container..."
+podman volume create "$VOLUME" >/dev/null
+podman run -d \
+  --name "$CONTAINER" \
+  --read-only \
+  --tmpfs /tmp \
+  -v "${VOLUME}:/app/data" \
+  -p "127.0.0.1:${PORT}:8000" \
+  -e HEDGEROW_SECRET_KEY="smoke-test-secret-key" \
+  -e HEDGEROW_ALLOWED_HOSTS="127.0.0.1,localhost" \
+  "$IMAGE" >/dev/null
+
+echo "==> Waiting for http://127.0.0.1:${PORT}/health..."
+ready=0
+for _ in $(seq 1 60); do
+  if ! podman container exists "$CONTAINER" || [[ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
+    echo "ERROR: Container exited prematurely. Logs:" >&2
+    podman logs "$CONTAINER" >&2 || true
+    exit 1
+  fi
+  body="$(curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/health" 2>/dev/null || true)"
+  if [[ "$body" == "ok" ]]; then
+    ready=1
+    break
+  fi
+  sleep 0.5
+done
+
+if [[ "$ready" -ne 1 ]]; then
+  echo "ERROR: Timed out waiting for /health to answer 'ok'. Logs:" >&2
+  podman logs "$CONTAINER" >&2 || true
+  exit 1
+fi
+echo "    /health answered: ok"
+
+echo "==> Checking non-root process user..."
+uid="$(podman exec "$CONTAINER" id -u)"
+if [[ "$uid" == "0" ]]; then
+  echo "ERROR: Container is running as root (uid 0)" >&2
+  exit 1
+fi
+echo "    container uid: $uid (non-root)"
+
+echo "==> Fetching /sign-in and every asset it loads..."
+base="http://127.0.0.1:${PORT}"
+expect() { # <path> <content-type prefix>: 200 with that content type, or fail
+  local out
+  out="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "${base}$1")"
+  if [[ "${out%% *}" != "200" || "${out#* }" != "$2"* ]]; then
+    echo "ERROR: GET $1 answered '${out}', expected 200 $2" >&2
+    exit 1
+  fi
+  echo "    200 ${out#* } $1"
+}
+attr_values() { # <html> <regex matching a tag> <attribute>
+  grep -oE "$2" <<<"$1" | grep -oE "$3=\"[^\"]+\"" | sed -E 's/^[a-z]+="(.*)"$/\1/'
+}
+
+expect /sign-in text/html
+sign_in_html="$(curl -fsS "${base}/sign-in")"
+grep -q "Sign in to hedgerow" <<<"$sign_in_html"
+
+stylesheets="$(attr_values "$sign_in_html" '<link rel="stylesheet"[^>]*>' href)"
+preloaded_fonts="$(attr_values "$sign_in_html" '<link rel="preload"[^>]*as="font"[^>]*>' href)"
+scripts="$(attr_values "$sign_in_html" '<(script|link rel="modulepreload")[^>]*>' '(src|href)')"
+[[ "$(wc -l <<<"$stylesheets")" -eq 4 && "$(wc -l <<<"$preloaded_fonts")" -eq 2 && -n "$scripts" ]] || {
+  echo "ERROR: expected 4 stylesheets, 2 preloaded fonts and the module scripts in /sign-in" >&2
+  exit 1
+}
+
+css_fonts=""
+for url in $stylesheets; do
+  expect "$url" text/css
+  for rel in $(curl -fsS "${base}${url}" | grep -oE 'url\("?\.\./[^")]+' | sed -E 's/^url\("?\.\.\///'); do
+    css_fonts+="/assets/${rel}"$'\n'
+  done
+done
+[[ "$(grep -c '\.woff2$' <<<"$css_fonts")" -eq 6 ]] || { echo "ERROR: expected 6 fonts in the collected CSS" >&2; exit 1; }
+for url in $(sort -u <<<"$css_fonts"); do expect "$url" font/woff2; done
+for url in $preloaded_fonts; do
+  expect "$url" font/woff2
+  grep -qxF "$url" <<<"$css_fonts" || { echo "ERROR: preloaded $url is not the URL the CSS uses" >&2; exit 1; }
+done
+for url in $scripts; do expect "$url" text/javascript; done
+
+podman exec "$CONTAINER" test -r /app/cache/marten-lucide/1.37.0.json
+podman exec "$CONTAINER" test ! -e /app/cache/crystal
+podman exec "$CONTAINER" test ! -e /app/cache/shards
+podman exec "$CONTAINER" /app/bin/manage migrate --help >/dev/null
+podman exec "$CONTAINER" test -f /app/LICENSE
+podman exec "$CONTAINER" test -f /app/THIRD_PARTY_NOTICES.md
+echo "    Lucide cache readable, no build caches in image, /app/LICENSE and /app/THIRD_PARTY_NOTICES.md present"
+
+echo "==> Verifying production boot refuses missing HEDGEROW_SECRET_KEY..."
+missing_secret_out="$(podman run --rm "$IMAGE" 2>&1 || true)"
+if ! echo "$missing_secret_out" | grep -q "HEDGEROW_SECRET_KEY"; then
+  echo "ERROR: Container without HEDGEROW_SECRET_KEY did not fail naming the variable: $missing_secret_out" >&2
+  exit 1
+fi
+echo "    missing HEDGEROW_SECRET_KEY rejected cleanly"
+
+echo "==> Container smoke test passed."

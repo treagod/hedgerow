@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ locale }}"{% if theme == "light" || theme == "dark" %} data-theme="{{ theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  {% if theme == "dark" %}
+  <meta name="theme-color" content="#101B16">
+  {% elsif theme == "light" %}
+  <meta name="theme-color" content="#F7F6F1">
+  {% else %}
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F6F1">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101B16">
+  {% endif %}
+  <meta name="csrf-token" content="{% csrf_token %}">
+  <meta name="csp-nonce" content="{{ request.content_security_policy_nonce }}">
+  <title>{% block title %}{% translate "hedgerow.brand_name" %}{% endblock %}</title>
+  <link rel="preload" href="{% asset 'fonts/inter/InterVariable.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% asset 'fonts/fraunces/Fraunces-Variable.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/layout.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/components.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/reader.css' %}">
+  {% importmap %}
+</head>
+<body>
+  {% block body %}{% endblock %}
+</body>
+</html>

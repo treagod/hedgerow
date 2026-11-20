@@ -1,0 +1,8 @@
+en:
+  hedgerow:
+    brand_name: "hedgerow"
+    page_title: "%{title} — hedgerow"
+  accounts:
+    sign_in:
+      title: "Sign in"
+      heading: "Sign in to hedgerow"

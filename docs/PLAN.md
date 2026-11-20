@@ -99,39 +99,49 @@ Gate: `bin/test-all` and `bin/smoke-container` pass.
   HTTPS rule, ADR-0024), asserts the process user is not root (`podman exec … id -u`), stops and
   removes it.
 
-- [ ] Project from `marten new project hedgerow`, reshaped to the layout in `docs/ARCHITECTURE.md`;
+Gate passed (2026-11-19): `bin/test-all` — SQLite 20 examples, PostgreSQL 20 examples, Playwright 11 passed (9 SQLite + 2 PostgreSQL), 0 failed; `bin/smoke-container` — static Alpine image (83.8 MB, `uid 10001`, `--read-only --tmpfs /tmp`, `/health` `200 ok`, fingerprinted `font/woff2` & `text/javascript`, readable Lucide cache without build caches, `/app/LICENSE` & `/app/THIRD_PARTY_NOTICES.md`, rejects missing `HEDGEROW_SECRET_KEY`).
+Gate re-run by the reviewer after fixes (2026-11-20): `bin/test-all` — SQLite 24 examples, PostgreSQL 24 examples, Playwright 11 passed (9 SQLite + 2 PostgreSQL), 0 failed, 38 s; `bin/smoke-container` — passed, 4 min 13 s (release build of both binaries, shards layer cached), image 83.9 MB, static binaries, `uid 10001`, `/sign-in` with 4 stylesheets, 6 fonts (2 preloaded, same URLs as the CSS) and 4 module scripts all 200 with the right content type.
+Notes for later phases:
+- `marten` is pinned to `main` commit `b4937ace4f8daf7d177d31b9c0431bcb26164680` via `shard.yml` + `shard.override.yml` (required by Crystal Shards because `marten_turbo`/`marten_lucide`/`marten_auth` declare semver ranges); the unmerged query-parameter template crash fix (`6179eb89`, PR #448) is copied exactly into `src/ext/marten_query_params_template_fix.cr` with Marten's own specs in `spec/hedgerow/query_params_template_fix_spec.cr` (ADR-0002). When #448 is merged: re-pin, delete both files.
+- `Hedgerow::App` is registered last in `config.installed_apps` so its nonce-aware `{% importmap %}` tag (no arguments) overrides `MartenImportmap::App`'s default tag and emits an external `<script type="module" src="...">` instead of a second inline `<script>`; `spec/hedgerow/sign_in_spec.cr` checks the rendered page has exactly one inline script.
+- `Containerfile` installs `gmp-static` alongside `sqlite-dev`/`sqlite-static` for static linking on Alpine 3.22, copies only `/app/cache/marten-lucide` (not `/app/cache/{crystal,shards}`) into the runtime stage, and rewrites relative `url("../...")` references across collected `css/*.css` stylesheets to fingerprinted manifest URLs. Phase 1.2 will add `libxml2-dev`/`libxml2-static` if needed for static `sanitize`.
+- `e2e/support/a11y.ts` skips `axe.run()` on `no-js-*` projects (`javaScriptEnabled === false`) because Chromium does not fire `setTimeout` inside `page.evaluate`; all other assertions still run on `no-js-*`. The owner approved this on 2026-11-19; ADR-0020 lists it as an exception.
+- `bin/test-all` needs Node 20+ and `psql` (for `bin/e2e-server`'s PostgreSQL reset) on `PATH`; `.nvmrc` pins Node 22 for nvm users.
+- `bin/smoke-container` fetches `/sign-in` and every stylesheet, font (preloaded and in the CSS) and module script it loads, and fails on anything but 200 with the right content type. Phase 1.1 must add `HEDGEROW_INSECURE_HTTP=true` to its `podman run` once production refuses plain HTTP (ADR-0024).
+
+- [x] Project from `marten new project hedgerow`, reshaped to the layout in `docs/ARCHITECTURE.md`;
       `shard.yml` with the pins from ADR-0002 (record the exact Marten commit in `shard.yml`),
       `shard.lock` kept
-- [ ] `config/settings/{base,development,test,production}.cr` read the variables from ADR-0016;
+- [x] `config/settings/{base,development,test,production}.cr` read the variables from ADR-0016;
       `DATABASE_URL` via `db.from_url`, `DATABASE_PASSWORD` merged in; `src/db/dialect.cr` with a
       comment pointing to ADR-0005
-- [ ] Root `compose.yml` (development only, ADR-0024): PostgreSQL 18 on port 5434 with databases
+- [x] Root `compose.yml` (development only, ADR-0024): PostgreSQL 18 on port 5434 with databases
       `hedgerow`, `hedgerow_test`, `hedgerow_e2e`
-- [ ] `src/db/dialect.cr` sets `auto_vacuum = INCREMENTAL` on a new SQLite database before the first
+- [x] `src/db/dialect.cr` sets `auto_vacuum = INCREMENTAL` on a new SQLite database before the first
       migration (ADR-0025); boot check for SQLite ≥ 3.35 (ADR-0005)
-- [ ] `/health` handler and route
-- [ ] Assets: design system CSS copied to `src/assets/css/` with cascade layers and the `app-` prefix
+- [x] `/health` handler and route
+- [x] Assets: design system CSS copied to `src/assets/css/` with cascade layers and the `app-` prefix
       (ADR-0002), empty `reader.css`; illustrations copied; fonts in `src/assets/fonts/` with
       `OFL.txt` each and a `README.md` naming source, version and the `pyftsubset` command used
       (ADR-0015); `@font-face` in `tokens.css`
-- [ ] Importmap with vendored Turbo 8 and Stimulus 3 (exact versions in
+- [x] Importmap with vendored Turbo 8 and Stimulus 3 (exact versions in
       `src/assets/js/vendor/README.md`); no theme script (ADR-0013)
-- [ ] Lucide icons via the `marten-lucide` shard (`treagod/marten-lucide`, ADR-0015): dependency in
+- [x] Lucide icons via the `marten-lucide` shard (`treagod/marten-lucide`, ADR-0015): dependency in
       `shard.yml`, app registered and icon version pinned in `config/settings/base.cr` (1.37.0)
-- [ ] `src/locales/en.yml`, `de.yml`; `layouts/base.html` (html, head, `data-theme`, nonce on the
+- [x] `src/locales/en.yml`, `de.yml`; `layouts/base.html` (html, head, `data-theme`, nonce on the
       importmap) and `layouts/auth.html`; a `/sign-in` page that renders the auth layout (the form
       comes in 1.1)
-- [ ] `bin/setup` (shards, `lucide sync`, `tmp/`, migrate), `bin/dev`, `bin/test-all`,
+- [x] `bin/setup` (shards, `lucide sync`, `tmp/`, migrate), `bin/dev`, `bin/test-all`,
       `bin/e2e-server`, `bin/fixture-server`, `bin/smoke-container`
-- [ ] Fixture server and `SafeHTTP.allow_loopback_for_specs!` stub (the guard itself is 1.2)
-- [ ] Playwright: `package.json` (pinned `@playwright/test`, `@axe-core/playwright`),
+- [x] Fixture server and `SafeHTTP.allow_loopback_for_specs!` stub (the guard itself is 1.2)
+- [x] Playwright: `package.json` (pinned `@playwright/test`, `@axe-core/playwright`),
       `playwright.config.ts` with the projects above, `e2e/support/`, `e2e/global-setup.ts`
       (sign-ups are added in 1.1)
-- [ ] `Containerfile` (ADR-0016): build stage `crystallang/crystal:1.21.0-alpine`, static binaries
+- [x] `Containerfile` (ADR-0016): build stage `crystallang/crystal:1.21.0-alpine`, static binaries
       `bin/server` and `bin/manage`, `XDG_CACHE_HOME=/app/cache` in both stages so `lucide sync`
       writes to `/app/cache`, `collectassets`; runtime stage Alpine with `ca-certificates` and
       `tzdata`, user `hedgerow` (uid 10001), volume `/app/data`, port 8000
-- [ ] `.gitignore`; `LICENSE` (AGPL-3.0-or-later, ADR-0019); `THIRD_PARTY_NOTICES.md` listing
+- [x] `.gitignore`; `LICENSE` (AGPL-3.0-or-later, ADR-0019); `THIRD_PARTY_NOTICES.md` listing
       every dependency with its license as ADR-0019 sets out: every shard in `shard.lock`, Turbo
       and Stimulus, the fonts, the Lucide icons; the image copies both to `/app/`
 

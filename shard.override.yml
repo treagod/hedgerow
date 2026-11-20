@@ -1,0 +1,6 @@
+# Required by Crystal Shards when pinning marten to an untagged commit while
+# companion shards (marten_turbo, marten_lucide, marten_auth) declare semver ranges.
+dependencies:
+  marten:
+    github: martenframework/marten
+    commit: b4937ace4f8daf7d177d31b9c0431bcb26164680

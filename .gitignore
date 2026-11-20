@@ -1,0 +1,22 @@
+# Crystal / Marten build artifacts
+/lib/
+/bin/server
+/bin/manage
+/bin/marten
+*.dwarf
+
+# Runtime / test data
+/tmp/
+/assets/
+/src/manifest.json
+
+# Playwright / Node
+/node_modules/
+/playwright-report/
+/test-results/
+
+# Local secrets & deploy configs
+/.meridian/deploy.yml
+.env
+.env.*
+.DS_Store

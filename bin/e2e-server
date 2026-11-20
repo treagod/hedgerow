@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+mkdir -p bin tmp
+
+DB_URL="${E2E_DATABASE_URL:-sqlite://./tmp/e2e.db?journal_mode=wal&busy_timeout=5000&foreign_keys=true}"
+
+needs_rebuild() {
+  local bin="$1"
+  [[ ! -x "$bin" ]] && return 0
+  [[ -n "$(find src config -name '*.cr' -newer "$bin" -print -quit)" ]] && return 0
+  [[ manage.cr -nt "$bin" || shard.lock -nt "$bin" ]] && return 0
+  return 1
+}
+
+if needs_rebuild bin/manage; then
+  crystal build manage.cr -o bin/manage
+fi
+if needs_rebuild bin/server; then
+  crystal build src/server.cr -o bin/server
+fi
+
+case "$DB_URL" in
+  sqlite://*|sqlite3://*)
+    db_path="${DB_URL#sqlite://}"
+    db_path="${db_path#sqlite3://}"
+    db_path="${db_path%%\?*}"
+    if [[ -n "$db_path" && "$db_path" != ":memory:" ]]; then
+      mkdir -p "$(dirname "$db_path")"
+      rm -f "$db_path" "${db_path}-wal" "${db_path}-shm"
+    fi
+    ;;
+  postgres://*|postgresql://*)
+    db_name="$(PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -Atc "SELECT current_database()")"
+    if [[ "$db_name" != *_e2e && "$db_name" != *_test ]]; then
+      echo "Refusing to reset database '$db_name': expected *_e2e or *_test" >&2
+      exit 1
+    fi
+    PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+    ;;
+  *)
+    echo "Unsupported E2E_DATABASE_URL: $DB_URL" >&2
+    exit 1
+    ;;
+esac
+
+MARTEN_ENV=test DATABASE_URL="$DB_URL" ./bin/manage migrate
+
+exec env \
+  MARTEN_ENV=test \
+  HEDGEROW_E2E=1 \
+  HEDGEROW_REGISTRATION=open \
+  DATABASE_URL="$DB_URL" \
+  PORT=8100 \
+  ./bin/server

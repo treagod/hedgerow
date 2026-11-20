@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+ensure_node_20() {
+  local major=0
+  if command -v node >/dev/null 2>&1; then
+    major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  fi
+  if [[ "$major" -lt 20 ]]; then
+    echo "ERROR: Playwright requires Node 20 or later (found Node $(node -v 2>/dev/null || echo none); with nvm: nvm use)." >&2
+    exit 1
+  fi
+}
+
+ensure_node_20
+
+SQLITE_SPEC_URL="sqlite://./tmp/test.db?journal_mode=wal&busy_timeout=5000&foreign_keys=true"
+PG_SPEC_URL="postgres://hedgerow@localhost:5434/hedgerow_test"
+SQLITE_E2E_URL="sqlite://./tmp/e2e.db?journal_mode=wal&busy_timeout=5000&foreign_keys=true"
+PG_E2E_URL="postgres://hedgerow@localhost:5434/hedgerow_e2e"
+
+mkdir -p bin tmp
+
+echo "==> [1/4] crystal spec (SQLite)"
+if ! DATABASE_URL="$SQLITE_SPEC_URL" crystal spec; then
+  echo "FAILED: crystal spec on SQLite" >&2
+  exit 1
+fi
+
+echo "==> [2/4] crystal spec (PostgreSQL)"
+if ! DATABASE_URL="$PG_SPEC_URL" crystal spec; then
+  echo "FAILED: crystal spec on PostgreSQL" >&2
+  exit 1
+fi
+
+echo "==> Building binaries for Playwright..."
+crystal build src/server.cr -o bin/server
+crystal build manage.cr -o bin/manage
+
+echo "==> [3/4] Playwright full matrix (SQLite + screenshots)"
+if ! E2E_DATABASE_URL="$SQLITE_E2E_URL" E2E_SCREENSHOTS=1 npx playwright test; then
+  echo "FAILED: Playwright on SQLite" >&2
+  exit 1
+fi
+
+echo "==> [4/4] Playwright functional subset (PostgreSQL)"
+if ! E2E_DATABASE_URL="$PG_E2E_URL" E2E_SCREENSHOTS=0 npx playwright test --project=desktop-light --project=no-js-desktop; then
+  echo "FAILED: Playwright on PostgreSQL" >&2
+  exit 1
+fi
+
+echo "==> All checks passed (SQLite + PostgreSQL specs and Playwright)."

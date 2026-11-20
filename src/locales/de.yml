@@ -1,0 +1,8 @@
+de:
+  hedgerow:
+    brand_name: "hedgerow"
+    page_title: "%{title} — hedgerow"
+  accounts:
+    sign_in:
+      title: "Anmelden"
+      heading: "Bei hedgerow anmelden"

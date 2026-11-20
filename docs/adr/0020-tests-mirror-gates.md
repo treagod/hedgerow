@@ -34,7 +34,10 @@ backend do not exist (ADR-0005).
 - One `no-js` project (`javaScriptEnabled: false`, desktop and phone) runs the core flow: sign in,
   add feed, open entry, star, mark unread, sign out.
 - `@axe-core/playwright` runs on every page in the flow, in both themes, rule set `wcag2aa`; any
-  violation fails. **Before Phase 1.0** the owner runs axe's `color-contrast` rule over
+  violation fails. Exception: axe does not run in the `no-js` projects, because it hangs with
+  JavaScript disabled (Chromium does not fire `setTimeout` inside `page.evaluate`); every page in
+  that flow is also covered by axe in a JavaScript project (owner's decision, 2026-11-19).
+  **Before Phase 1.0** the owner runs axe's `color-contrast` rule over
   `docs/design-system/demo.html` in both themes. Failing token pairs are fixed in the design system
   or listed in this ADR as known exceptions; otherwise every gate from Phase 1.0 on fails on them,
   and a phase may not edit the design system.

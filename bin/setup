@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+mkdir -p bin tmp
+
+echo "==> Installing Crystal shards..."
+SKIP_MARTEN_CLI_PRECOMPILATION=true shards install
+
+echo "==> Building bin/manage..."
+crystal build manage.cr -o bin/manage
+
+echo "==> Syncing Lucide icons..."
+./bin/manage lucide sync
+
+echo "==> Running migrations..."
+./bin/manage migrate
+
+echo "==> Setup complete."
