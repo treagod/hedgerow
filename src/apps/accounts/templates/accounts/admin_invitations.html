@@ -1,0 +1,51 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "accounts.admin.invitations.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "accounts.admin.invitations.heading" %}{% endblock %}
+{% block page_content %}
+{% include "accounts/_admin_nav.html" with admin_page="invitations" %}
+<p class="app-section-text">{% translate "accounts.admin.invitations.intro" %}</p>
+{% if link %}
+<div class="app-notice" role="status">
+  <p>{% translate "accounts.admin.invitations.link" %}</p>
+  <label for="invitation-link" class="app-visually-hidden">{% translate "accounts.admin.invitations.link_label" %}</label>
+  <input id="invitation-link" class="app-copy-field" type="text" value="{{ link }}" readonly>
+</div>
+{% endif %}
+<form method="post" action="{% url 'admin_invitations' %}" class="app-form" data-turbo="false">
+  {% csrf_input %}
+  <button type="submit" class="button">{% translate "accounts.admin.invitations.create" %}</button>
+</form>
+{% if any_invitations %}
+<div class="app-table-wrap">
+  <table class="app-table">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "accounts.admin.invitations.created" %}</th>
+        <th scope="col">{% translate "accounts.admin.invitations.expires" %}</th>
+        <th scope="col">{% translate "accounts.admin.invitations.status" %}</th>
+        <th scope="col">{% translate "accounts.admin.invitations.actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for invitation in invitations %}
+      <tr>
+        <td>{{ invitation.created }}</td>
+        <td>{{ invitation.expires }}</td>
+        <td>{% if invitation.status == "active" %}{% translate "accounts.admin.invitations.active" %}{% elsif invitation.status == "used" %}{% translate "accounts.admin.invitations.used" %}{% else %}{% translate "accounts.admin.invitations.expired" %}{% endif %}</td>
+        <td class="app-table-actions">
+          {% if invitation.status == "active" %}
+          <form method="post" action="{% url 'admin_invitation_revoke' id: invitation.id %}">
+            {% csrf_input %}
+            <button type="submit" class="button button-secondary">{% translate "accounts.admin.invitations.revoke" %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="app-section-text">{% translate "accounts.admin.invitations.none" %}</p>
+{% endif %}
+{% endblock %}

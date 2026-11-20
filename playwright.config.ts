@@ -24,7 +24,7 @@ export default defineConfig({
       command: "./bin/e2e-server",
       url: "http://127.0.0.1:8100/health",
       reuseExistingServer: false,
-      timeout: 60_000,
+      timeout: 180_000, // A standalone Playwright run may have to build the optimized server.
     },
   ],
 

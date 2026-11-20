@@ -204,32 +204,53 @@ Gate: `bin/test-all`.
   sign-in page keeps it after sign-out; German locale; `no-js-*` projects sign up and sign in; axe
   and screenshots of sign-in, sign-up, settings, admin users, admin invitations.
 
-- [ ] `Accounts::User < MartenAuth::User` with `admin`, `theme`, `locale`, `time_zone`; e-mail
+Gate passed (2026-11-20): `bin/test-all` — SQLite 100 examples (1 min 6 s), PostgreSQL 100 examples (1 min 7 s), Playwright 110 passed (90 SQLite full matrix in 1.2 min + 20 PostgreSQL subset in 21 s), 0 failed, 4 min 22 s in all; `bin/smoke-container` — passed (3 min 24 s with the image build, 10 s from cached layers), image 91.1 MB, `uid 10001`, runs with `HEDGEROW_INSECURE_HTTP=true`, `create_admin` via `podman exec -i … --password-stdin` turns the "not set up" page into the sign-in form, the plain-HTTP warning is logged, `zone.tab` present.
+
+The reviewer reran the gate on 2026-11-20. `podman compose up -d` passed in 0.31 s.
+`bin/test-all` passed in 4 min 46.01 s with 107 Crystal examples on SQLite (1 min 10 s)
+and 107 on PostgreSQL (1 min 12 s). Playwright passed all 90 SQLite tests (41.8 s) and all
+20 PostgreSQL tests (11.6 s). `bin/smoke-container` passed in 5 min 0.97 s with a fresh release
+build. The container ran read-only as uid 10001, served its assets, accepted the first admin and
+logged the plain-HTTP warning. A separate check with default HTTPS settings confirmed `/health`
+returned 200 and `/sign-in` returned the 403 setup page.
+
+Notes for later phases:
+- German uses the informal "du" everywhere (owner, 2026-11-20). Marten ships its own `de.yml` with "Sie"; the `marten.schema.field.*` and `marten.db.field.*` keys our forms can raise are copied into `src/locales/de.yml` and rewritten with "du". Copy any further framework key the same way. marten-auth ships no messages.
+- Passwords go through `Accounts::Password`, never `Crypto::Bcrypt::Password.create/verify`: the stdlib String API counts the terminating NUL and refuses 72-byte passwords. Hashes are identical to the stdlib's for up to 71 bytes (`registration_spec.cr`).
+- Rate limits: `Hedgerow::Throttle` evaluates every matching `marten_throttle` rule (its own middleware stops at the first). The shard weights the previous bucket to approximate a rolling window. Add later rules (ADR-0017: `/feeds/new`, `/opml/import`, full text, `/img/*`) with `rule …` in `config/settings/base.cr`. The e2e server (`HEDGEROW_E2E=1`) switches throttling off.
+- Sign-in and sign-up redirect to `/settings`, and "Back to reading" in `layouts/page.html` links to `/`. Phase 1.4 changes both to the reading view. Sign-out's `Clear-Site-Data` is Phase 3.2 (ADR-0021); account deletion already sends it.
+- Middleware order (`config/settings/base.cr`) matters: `Accounts::ClientIP::Middleware` first (Marten memoizes the scheme from `X-Forwarded-Proto`), `Hedgerow::SecurityHeaders` before the session; production inserts `AssetServing` right after `SecurityHeaders`. Public routes are listed in `Accounts::RequireSignIn::PUBLIC`.
+- Specs: `Browser` (`spec/support/browser.cr`) keeps cookies across requests, connects from a fixed peer (`X-Spec-Peer`), runs Marten's error handler like the server does, and has `sign_in_as(user)`. `SpecAccounts.create_user` reuses one bcrypt hash. Specs that change a user's password or sign out must use their own users; so must Playwright tests (`freshEmail`), because the shared theme users' storage states must stay valid.
+- Playwright uses an optimized server binary at `tmp/e2e-server` with `MARTEN_ENV=test`. Concurrent bcrypt work in the debug binary stalled unrelated requests and caused browser timeouts.
+- Security headers are sent in every environment, including on Marten's error responses. The server uses Marten's method/path logger in development as well as production so passwords and invitation tokens stay out of request logs.
+- Marten's CSRF header is `X-CSRF-Token`; the Stage 3 `fetch` calls send it (ADR-0017 and 0021 corrected 2026-11-20).
+
+- [x] `Accounts::User < MartenAuth::User` with `admin`, `theme`, `locale`, `time_zone`; e-mail
       lower-cased and unique; `Accounts::Invitation`
-- [ ] `Accounts::SessionStore` and the `sessions` table (ADR-0023)
-- [ ] `bin/manage create_admin <email>` (no echo, `--password-stdin`); sign-up (modes, closed
+- [x] `Accounts::SessionStore` and the `sessions` table (ADR-0023)
+- [x] `bin/manage create_admin <email>` (no echo, `--password-stdin`); sign-up (modes, closed
       without an admin, `?invite=`), sign-in, sign-out (`POST`); password rules; failed sign-in
       compares against a dummy hash
-- [ ] `Accounts::RequireSignIn` and an admin check; `Accounts::ClientIP.resolve(peer,
+- [x] `Accounts::RequireSignIn` and an admin check; `Accounts::ClientIP.resolve(peer,
       forwarded_for, trusted)` and `request.client_ip_address` exactly as ADR-0017 says: trust
       `X-Forwarded-For` and `X-Forwarded-Proto` only when the socket peer is in
       `HEDGEROW_TRUSTED_PROXIES`, take the right-most entry that is not a trusted proxy; on an
       unparsable entry or when every entry is trusted, the socket peer; a private or loopback peer
       is not trusted for that reason, and the left-most entry is never a fallback
-- [ ] HTTPS rules from ADR-0024 (`Secure` cookies, HSTS, the 403 page, `HEDGEROW_INSECURE_HTTP`
+- [x] HTTPS rules from ADR-0024 (`Secure` cookies, HSTS, the 403 page, `HEDGEROW_INSECURE_HTTP`
       with its start-up warning; development and test always plain HTTP)
-- [ ] `/settings` with theme, locale, time zone and password forms and the "Delete account"
+- [x] `/settings` with theme, locale, time zone and password forms and the "Delete account"
       section (`layouts/page.html`: one column, header with wordmark and "Back to reading");
       `Accounts::LocaleMiddleware`; the `hedgerow_theme` cookie for signed-out pages
-- [ ] `Accounts::DeleteUser` for self-deletion and the admin's "delete user" (ADR-0029); the
+- [x] `Accounts::DeleteUser` for self-deletion and the admin's "delete user" (ADR-0029); the
       self-deletion response sends `Clear-Site-Data: "cache", "storage"` (ADR-0021)
-- [ ] German translations of Marten's and marten-auth's validation messages in `de.yml` (ADR-0014)
-- [ ] `/admin/users`, `/admin/invitations`
-- [ ] `bin/manage set_password <email>` (no echo, ends all sessions)
-- [ ] `Hedgerow::SecurityHeaders` middleware (nonce in `script-src`, `style-src` and the
+- [x] German translations of Marten's and marten-auth's validation messages in `de.yml` (ADR-0014)
+- [x] `/admin/users`, `/admin/invitations`
+- [x] `bin/manage set_password <email>` (no echo, ends all sessions)
+- [x] `Hedgerow::SecurityHeaders` middleware (nonce in `script-src`, `style-src` and the
       `csp-nonce` meta); `request_max_body_size`; throttle rules for `/sign-in`, `/sign-up`,
       `/settings/password`, `/settings/delete-account`; request logging per ADR-0017
-- [ ] `e2e/global-setup.ts` signs in the admin created by `bin/e2e-server` and signs up the
+- [x] `e2e/global-setup.ts` signs in the admin created by `bin/e2e-server` and signs up the
       three theme users; `e2e/pages.spec.ts`
       page walk started
 

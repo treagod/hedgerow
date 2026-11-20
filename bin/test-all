@@ -37,7 +37,7 @@ if ! DATABASE_URL="$PG_SPEC_URL" crystal spec; then
 fi
 
 echo "==> Building binaries for Playwright..."
-crystal build src/server.cr -o bin/server
+crystal build --release src/server.cr -o tmp/e2e-server
 crystal build manage.cr -o bin/manage
 
 echo "==> [3/4] Playwright full matrix (SQLite + screenshots)"

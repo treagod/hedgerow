@@ -2,12 +2,15 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-20 (Phase 1.1 review): the CSRF header is `X-CSRF-Token`, the name Marten reads
+and Turbo sends, not `X-CSRFToken`. The rate limits are approximate, see the note below the table.
+
 ## Decision
 **CSRF**
 - Marten's CSRF protection stays on for every unsafe method. Every form renders `{% csrf_token %}`.
 - The layout renders `<meta name="csrf-token">`. Turbo sends it on its own requests; the few
   `fetch` calls in Stimulus controllers (Stage 3: reading position, offline replay) send it as
-  `X-CSRFToken` and use `fetch(…, {keepalive: true})`, never `navigator.sendBeacon` (it cannot set
+  `X-CSRF-Token` and use `fetch(…, {keepalive: true})`, never `navigator.sendBeacon` (it cannot set
   headers).
 - No handler disables CSRF. A spec posts to every unsafe route without a token and expects 403.
 
@@ -39,6 +42,10 @@ Status: Accepted (2026-11-17)
 | `/feeds/new`, `/opml/import` | POST | 30 per 10 minutes (each can cause outbound requests) |
 | `/entries/<id>/full-text` | POST | 30 per 10 minutes (each can cause an outbound request) |
 | `/img/*` | GET | 600 per minute |
+
+- The windows are approximate: `marten_throttle` weights the previous bucket to estimate a rolling
+  window instead of keeping exact timestamps. That is enough against guessing and flooding; a
+  spec checks the status at each threshold, not the exact second a limit resets.
 
 - Counters live in `Marten.cache`, an in-memory store. With one web process that is exact; during
   a blue/green switch two processes count separately for a few seconds. Several web hosts would

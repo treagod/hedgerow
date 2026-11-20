@@ -1,0 +1,7 @@
+{% extend "layouts/auth.html" %}
+{% block title %}{% translate "hedgerow.too_many_requests.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block auth_heading %}{% translate "hedgerow.too_many_requests.heading" %}{% endblock %}
+{% block auth_content %}
+<p class="app-notice app-notice-error" role="alert">{% translate "hedgerow.too_many_requests.body" %}</p>
+<p><a href="{% url 'sign_in' %}">{% translate "hedgerow.too_many_requests.back" %}</a></p>
+{% endblock %}

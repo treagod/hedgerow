@@ -1,0 +1,17 @@
+{% extend "layouts/auth.html" %}
+{% block title %}{% translate "accounts.sign_in.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block auth_heading %}{% translate "accounts.sign_in.heading" %}{% endblock %}
+{% block auth_content %}
+{% if set_up %}
+<form method="post" action="{% url 'sign_in' %}" class="app-form">
+  {% csrf_input %}
+  {% include "accounts/_errors.html" %}
+  {% include "accounts/_field.html" with field=schema.email, label="accounts.email", type="email", autocomplete="username", hint=nil %}
+  {% include "accounts/_field.html" with field=schema.password, label="accounts.password", type="password", autocomplete="current-password", hint=nil %}
+  <button type="submit" class="button">{% translate "accounts.sign_in.submit" %}</button>
+</form>
+{% if sign_up_open %}<p class="app-form-footer">{% translate "accounts.sign_in.no_account" %} <a href="{% url 'sign_up' %}">{% translate "accounts.sign_in.sign_up_link" %}</a></p>{% endif %}
+{% else %}
+{% include "accounts/_not_set_up.html" %}
+{% endif %}
+{% endblock %}

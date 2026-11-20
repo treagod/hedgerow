@@ -31,7 +31,7 @@ Status: Accepted (2026-11-17)
 - **CSRF on replay**: queued requests store no token, because it may be stale by the time they
   are sent. A replay is started by a page: the `offline` controller posts the page's current
   `<meta name="csrf-token">` to the service worker with the "replay" message, and the worker sends
-  it as `X-CSRFToken` (ADR-0017) on every request of that run; cookies go along as for any
+  it as `X-CSRF-Token` (ADR-0017, corrected 2026-11-20) on every request of that run; cookies go along as for any
   same-origin fetch. A Background Sync event without an open page asks an open window for the
   token (`clients.matchAll`) and, when there is none, waits for the next page load. A 403 stops the
   run and keeps the queue for the next page load; a 404 drops that one item.

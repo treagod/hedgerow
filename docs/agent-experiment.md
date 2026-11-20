@@ -15,6 +15,8 @@ happened.
 | Architecture agent / reviewer | Claude Code, one session (`34fef6fd`): `claude-fable-5-2` until its usage limit, then `claude-opus-5-5` (switched by the owner with `/model`, effort `xhigh`) | Name and library check, readability spike, ADRs, architecture, plan |
 | Implementation agent, Phase 1.0 | Gemini 4 Neon in the Antigravity CLI (`agy`, Google AI Pro), session `43c57a12`, started with `/boost` (delegates to a `DeepInvestigator` and a `DeepCoder` subagent) and `/plan` | Prompt from `docs/PLAN.md` plus the owner's additions (check Marten's source instead of guessing APIs, read the owner's other Marten app for patterns) |
 | Reviewer, Phase 1.0 | Claude Code, `claude-opus-5-5` | Re-ran the gate, fixed defects, kept this log |
+| Implementation agent, Phase 1.1 | Claude Code, `claude-opus-5-5`, session `b006b9f4` | Phase prompt and three Opus subagents |
+| Reviewer, Phase 1.1 | Codex, `gpt-6.2-sol`, effort high | Re-ran the gate, reviewed the request paths, fixed defects and strengthened specs |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -25,6 +27,7 @@ happened.
 | 1 Readability spike | `claude-fable-5-2` | 09:01–09:35 and 14:01–14:02 UTC, 2026-11-12 | (in session total) | 1 (mid-turn question) | GO for an own lexbor port; NO-GO for `readability.cr` and `fetcher.cr` |
 | 2 ADRs, architecture, plan | `claude-fable-5-2`, then `claude-opus-5-5` from 07:36 UTC, 2026-11-13 | to 2026-11-13 | (in session total) | 1 (new requirement) | ADR-0001–0022, `ARCHITECTURE.md`, `PLAN.md`, `AGENTS.md`, spike summary, design system v0.2 |
 | Phase 1.0 Skeleton | Gemini 4 Neon (`agy`) | 13:52–16:49 CET, 2026-11-19 (first file 15:30, all files by about 15:58) | 50,394 main session + 22,356 `DeepInvestigator` + 17,600 `DeepCoder` | 4 | Gate passed as delivered; the review fixed 4 defects and corrected ADR-0002 |
+| Phase 1.1 Accounts and web security | Claude Code, `claude-opus-5-5` | 06:37:58–08:07:57 CET, 2026-11-20 | 278,578 main session + 70,366 across three subagents | 3 from the phase prompt onward | Delivered Crystal specs and smoke passed. Review found defects in logging, sessions, invitation claims and admin changes. |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -178,4 +181,78 @@ font checked instead of all).
 
 **Left as is** *(assessment)*: the `csrf-token` and `csp-nonce` meta tags in `layouts/base.html`
 (one line each; Phase 1.1 lists them, the 1.0 nonce spec reads the second); the CSS `url()` rewrite inline in the `Containerfile`.
+
+## Phase 1.1: Accounts and web security (Claude Opus 5.5)
+
+**Timeline.** The phase prompt arrived at
+06:37:58 CET and the final assistant message was recorded at 08:07:57 CET on 2026-11-20.
+There were three owner messages from the phase prompt onward, including the prompt
+*(verified: Claude Code transcript `b006b9f4`)*.
+
+**Tokens.** The main session produced 278,578 output tokens. The three subagents produced
+23,720, 29,175 and 17,471, for a combined total of 348,944 *(verified: output tokens summed
+by assistant message ID in the main transcript and three subagent transcripts)*.
+
+All named gate files existed,
+both database suites passed as delivered, and the container ran read-only as uid 10001.
+The implementation covered the account flows with JavaScript off and handled the bcrypt
+72-byte boundary. The original English/German key and template checks were preserved
+*(verified: source, specs, and review runs)*.
+
+PostgreSQL was running in 0.31 s. The delivered Crystal specs passed with 100 examples each
+(SQLite 1 min 8 s, PostgreSQL 1 min 11 s). The first `bin/test-all` reported 90 SQLite and 20
+PostgreSQL Playwright passes in 5 min 13 s overall. Review edits had started before those
+browser binaries were built. The delivered container smoke passed in 11.32 s using cached layers
+*(verified: `podman compose up -d`, `bin/test-all`, `bin/smoke-container`)*.
+
+The first run after the security fixes passed 107 Crystal examples per database. The SQLite
+browser run passed 88 and timed out twice, ending the gate at 5 min 16.33 s. Both timed-out
+sign-ups had returned 302 while the follow-up GET was still pending. The debug server was
+running bcrypt on the request thread under parallel browser load *(verified: Playwright network
+traces and the server build flags)*.
+
+The final gate passed in 4 min 46.01 s. Crystal ran 107 examples on SQLite (1 min 10 s) and
+107 on PostgreSQL (1 min 12 s). Playwright passed 90 tests in 41.8 s on SQLite and 20 tests in
+11.6 s on PostgreSQL. The fresh container smoke build and checks passed in 5 min 0.97 s
+*(verified: reviewer runs of `bin/test-all` and `bin/smoke-container`, 2026-11-20)*.
+
+The rebuilt CLI displayed its prompts and hid input in a terminal for `create_admin`,
+`create_admin --password-stdin` and `set_password` *(verified: pseudo-terminal check on a
+temporary SQLite database)*. The rebuilt production image also returned the HTTPS fix page
+on plain HTTP while `/health` returned 200 *(verified: fresh container with default HTTPS
+settings)*. The tracked diff and untracked files contained only synthetic
+credential fixtures and the public dummy hash. The scan found zero absolute home paths,
+private fixture references or provider credentials *(verified: review diff scan)*.
+
+**Defects the reviewer fixed** *(verified: source and regression specs)*
+
+| Severity | File and fix |
+| --- | --- |
+| High | `src/ext/marten_request_logging.cr` and `src/project.cr`: use Marten's path-only logger in debug mode as well. `spec/security/logging_spec.cr` checks both modes with a real session key, invitation, password and authorization header. |
+| High | `src/apps/accounts/session_store.cr`: update existing sessions only and make the daily expiry extension conditional. `spec/apps/accounts/sessions_spec.cr` checks pending refreshes after sign-out, repeated refreshes and every stored column. |
+| High | `src/apps/accounts/handlers/sign_up_handler.cr` and `src/apps/accounts/models/invitation.cr`: keep the same invitation from validation through its conditional claim, which rechecks validity. `spec/apps/accounts/registration_spec.cr` checks expired, used and revoked records after lookup. |
+| High | `src/apps/accounts/models/user.cr`, `src/apps/accounts/delete_user.cr` and `src/apps/accounts/handlers/admin_user_admin_handler.cr`: serialize role removal and account deletion before checking the last admin. Field-scoped writes in `theme_handler.cr`, `locale_handler.cr` and `time_zone_handler.cr` preserve concurrent role changes. `spec/apps/accounts/admin_spec.cr` checks the current role and rejects malformed role changes. |
+| Medium | `src/apps/accounts/models/user.cr`, `src/apps/accounts/handlers/password_handler.cr` and `src/apps/accounts/management/commands/set_password.cr`: update the current password and revoke sessions in one transaction. `spec/apps/accounts/sessions_spec.cr` verifies a stale change preserves the newer credential and its sessions. |
+| Medium | `src/apps/accounts/password.cr`: prepare a synthetic dummy hash at the same bcrypt cost so the first unknown sign-in requires one compare. `spec/apps/accounts/sessions_spec.cr` compares actual sign-in requests. |
+| Medium | `src/apps/accounts/client_ip.cr`, `config/settings/base.cr` and `src/apps/hedgerow/settings.cr`: reject malformed CIDRs and restrict forwarded scheme inference to production. `src/ext/marten_error_headers.cr` and `src/apps/hedgerow/security_headers.cr` add security headers on framework errors. `client_ip_spec.cr` and `https_spec.cr` check the trust rules. |
+| Medium | `src/apps/accounts/management/password_prompt.cr`: use the terminal's no-echo read for both password input modes. `registration_spec.cr` checks the CLI output and exact password bounds. |
+| Medium | `spec/security/csrf_spec.cr`, `headers_spec.cr`, `templates_spec.cr` and `throttle_spec.cr`: check registered unsafe routes, nonce and attribute rules, and the expected status at each rate-limit threshold. `src/apps/hedgerow/handlers/health_handler.cr` and `spec/hedgerow/health_spec.cr` declare and test the health route's safe methods. |
+| Low | `src/apps/accounts/management/commands/{create_admin,set_password}.cr`, `management/password_prompt.cr`, and `src/locales/{en,de}.yml`: localize the new CLI output. `src/apps/accounts/handlers/admin_invitations_handler.cr` formats dates in the admin's locale and zone. `admin_spec.cr` checks both locales. |
+| Low | `spec/apps/accounts/delete_account_spec.cr` and `e2e/accounts.spec.ts`: verify that the wrong password preserves both sessions and an invitation, and follow the complete invitation link in a separate context. Removed the test-only password override from `bin/e2e-server` and `e2e/support/users.ts`. |
+| Medium | `bin/test-all` and `bin/e2e-server` build or reuse an optimized Playwright server at `tmp/e2e-server`. `playwright.config.ts` allows time for a cold build. The parallel browser tests keep their bcrypt settings, assertions and request timeouts. |
+
+ADR-0017 and ADR-0021 name the CSRF request header as
+`X-CSRFToken`. The pinned Marten version reads `X-CSRF-Token`, which Turbo already sends.
+MartenThrottle approximates a rolling window with two weighted buckets. The owner can confirm
+whether the documented limits require exact windows. Account deletion cascades through Marten's
+ORM. The generated foreign keys lack database-level cascade actions that ADR-0029 describes.
+The Phase 1.6 README and TLS deployment checks and the reading view in Phase 1.4 stay in their
+planned phases *(assessment)*.
+
+**Resolved by the owner (2026-11-20):** all three were settled by correcting the ADRs to match the
+code: ADR-0017 and 0021 name `X-CSRF-Token`; ADR-0017 states that the throttle windows are
+approximate; ADR-0029 states that the cascade runs through Marten's `on_delete` in the deletion
+transaction and that every new table referencing a user declares it *(verified: ADR diffs in the
+Phase 1.1 commit)*. The owner's own `bin/test-all` run after the review passed: 107 + 107
+examples, Playwright 90 + 20, 3 min 35 s *(verified: run log)*.
 

@@ -2,7 +2,162 @@ de:
   hedgerow:
     brand_name: "hedgerow"
     page_title: "%{title} — hedgerow"
+    back_to_reading: "Zurück zum Lesen"
+    https_required:
+      title: "HTTPS erforderlich"
+      heading: "Diese Instanz antwortet nur über HTTPS"
+      intro: "Die Anfrage kam über unverschlüsseltes HTTP. Es gibt zwei Lösungen:"
+      proxy: "Stell einen TLS-Proxy vor hedgerow, lass ihn X-Forwarded-Proto: https senden und trag seine Adresse in HEDGEROW_TRUSTED_PROXIES ein."
+      insecure: "Oder setz HEDGEROW_INSECURE_HTTP=true, aber nur in einem Netz, dem du vertraust. Cookies gehen dann unverschlüsselt über die Leitung."
+    too_many_requests:
+      title: "Zu viele Versuche"
+      heading: "Zu viele Versuche"
+      body: "Warte ein paar Minuten und versuch es dann noch einmal."
+      back: "Zurück zur Anmeldung"
   accounts:
+    email: "E-Mail"
+    password: "Passwort"
+    password_rule: "Mindestens 12 Zeichen, höchstens 72 Bytes."
+    sign_out: "Abmelden"
+    management:
+      password_prompt: "Passwort: "
+      password_confirmation: "Passwort (noch einmal): "
+      password_mismatch: "Die Passwörter stimmen nicht überein."
+      create_admin_help: "Legt ein Admin-Konto an. Das Passwort bleibt bei der Eingabe verborgen."
+      admin_email: "E-Mail-Adresse des neuen Admins"
+      password_stdin: "Liest das Passwort aus der ersten Zeile der Standardeingabe"
+      create_admin_usage: "Gib die E-Mail-Adresse an: create_admin <email>"
+      admin_created: "Admin-Konto für %{email} angelegt."
+      set_password_help: "Setzt das Passwort eines Kontos und beendet dessen Sitzungen. Das Passwort bleibt bei der Eingabe verborgen."
+      user_email: "E-Mail-Adresse des Kontos"
+      user_missing: "Es gibt kein Konto mit dieser E-Mail-Adresse."
+      password_changed: "Das Konto wurde während der Passworteingabe geändert. Führe den Befehl erneut aus."
+      password_set: "Passwort für %{email} gesetzt und alle Sitzungen beendet."
+    not_set_up:
+      heading: "Diese Instanz ist noch nicht eingerichtet"
+      body: "Leg auf dem Server das erste Admin-Konto an:"
+      command: "bin/manage create_admin <email>"
+    password_rules:
+      too_short: "Nimm mindestens %{min} Zeichen."
+      too_long: "Nimm höchstens %{max} Bytes. Umlaute und andere Sonderzeichen zählen doppelt oder mehr."
     sign_in:
       title: "Anmelden"
       heading: "Bei hedgerow anmelden"
+      submit: "Anmelden"
+      failed: "E-Mail-Adresse oder Passwort ist falsch."
+      no_account: "Noch kein Konto?"
+      sign_up_link: "Registrieren"
+    sign_up:
+      title: "Registrieren"
+      heading: "Konto anlegen"
+      submit: "Konto anlegen"
+      email_taken: "Mit dieser E-Mail-Adresse gibt es schon ein Konto."
+      have_account: "Schon ein Konto?"
+      sign_in_link: "Anmelden"
+      closed:
+        not_set_up: "Die Registrierung öffnet, sobald es das erste Admin-Konto gibt."
+        closed: "Auf dieser Instanz ist die Registrierung geschlossen."
+        invite_required: "Für die Registrierung brauchst du einen Einladungslink von einem Admin."
+        invite_invalid: "Dieser Einladungslink ist ungültig, abgelaufen oder schon benutzt."
+    settings:
+      title: "Einstellungen"
+      heading: "Einstellungen"
+      saved: "Gespeichert."
+      save: "Speichern"
+      admin_heading: "Verwaltung"
+      theme:
+        heading: "Erscheinungsbild"
+        system: "System"
+        light: "Hell"
+        dark: "Dunkel"
+      locale:
+        heading: "Sprache"
+        browser: "Sprache des Browsers"
+        en: "English"
+        de: "Deutsch"
+      time_zone:
+        heading: "Zeitzone"
+        local_time: "Dort ist es jetzt %{time}"
+        invalid: "Wähl eine Zeitzone aus der Liste."
+      password:
+        heading: "Passwort"
+        current: "Aktuelles Passwort"
+        new: "Neues Passwort"
+        submit: "Passwort ändern"
+        note: "Wenn du das Passwort änderst, wirst du auf allen anderen Geräten abgemeldet."
+        wrong: "Das aktuelle Passwort ist falsch."
+      delete:
+        heading: "Konto löschen"
+        body: "Löscht dein Konto und alles, was dazugehört. Das lässt sich nicht rückgängig machen."
+        submit: "Konto löschen"
+        confirm: "Dein Konto endgültig löschen?"
+        confirm_submit: "Ja, mein Konto löschen"
+        cancel: "Abbrechen"
+        wrong_password: "Das Passwort ist falsch."
+        last_admin: "Du bist der letzte Admin. Mach zuerst jemand anderen zum Admin oder leg mit bin/manage create_admin einen an, dann kannst du dein Konto löschen."
+    admin:
+      nav_label: "Verwaltung"
+      last_admin: "Der letzte Admin kann die Rolle nicht verlieren und nicht gelöscht werden."
+      users:
+        title: "Benutzer"
+        heading: "Benutzer"
+        email: "E-Mail"
+        role: "Rolle"
+        actions: "Aktionen"
+        admin: "Admin"
+        member: "Mitglied"
+        you: "(du)"
+        make_admin: "Zum Admin machen"
+        remove_admin: "Admin-Rolle entziehen"
+        invalid_role: "Wähle aus, ob das Konto die Admin-Rolle haben soll."
+        delete: "Löschen"
+        delete_confirm: "%{email} und alles, was zum Konto gehört, löschen?"
+        delete_submit: "Ja, löschen"
+        cancel: "Abbrechen"
+      invitations:
+        title: "Einladungen"
+        heading: "Einladungen"
+        intro: "Ein Einladungslink funktioniert einmal und 7 Tage lang."
+        create: "Einladung erstellen"
+        link: "Kopier den neuen Link jetzt. Er wird nur einmal angezeigt."
+        link_label: "Einladungslink"
+        none: "Noch keine Einladungen."
+        created: "Erstellt"
+        expires: "Läuft ab"
+        status: "Status"
+        actions: "Aktionen"
+        active: "Aktiv"
+        used: "Benutzt"
+        expired: "Abgelaufen"
+        revoke: "Widerrufen"
+  # Marten's validation messages that our forms can raise, in the informal "du" this app uses
+  # (Marten's own de.yml says "Sie"). Each key exists in Marten's en.yml (ADR-0014).
+  marten:
+    db:
+      field:
+        base:
+          errors:
+            blank: "Dieses Feld darf nicht leer sein."
+            nil: "Dieses Feld darf nicht leer sein."
+        email:
+          errors:
+            invalid: "Gib eine gültige E-Mail-Adresse ein."
+        string:
+          errors:
+            too_short: "Nimm mindestens %{min_size} Zeichen."
+            too_long: "Nimm höchstens %{max_size} Zeichen."
+            invalid_choice: "Wähl einen der angebotenen Werte. %{value} ist keiner davon."
+    schema:
+      field:
+        base:
+          errors:
+            invalid: "Dieser Wert ist ungültig."
+            required: "Füll dieses Feld aus."
+        email:
+          errors:
+            invalid: "Gib eine gültige E-Mail-Adresse ein."
+        string:
+          errors:
+            too_short: "Nimm mindestens %{min_size} Zeichen."
+            too_long: "Nimm höchstens %{max_size} Zeichen."
+            invalid_choice: "Wähl einen der angebotenen Werte. %{value} ist keiner davon."

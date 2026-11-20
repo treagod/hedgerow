@@ -11,9 +11,12 @@ an admin (GDPR Articles 17 and 20). The admin's "delete user" (ADR-0004) is not 
   every subscription with its folder and title. Read state and stars are not part of the MVP export.
 - **Delete account**: `/settings` has a "Delete account" section. The form needs the current
   password and is confirmed through a `popover` (ADR-0002); `POST /settings/delete-account`.
-  It deletes the user in one transaction; foreign keys cascade to sessions, folders,
+  It deletes the user in one transaction; the deletion cascades to sessions, folders,
   subscriptions, `user_entries`, invitations the user created, and (Stage 4) every AI row.
-  `invitations.used_by_id` is set to null. Shared feeds and entries go with the next cleanup
+  `invitations.used_by_id` is set to null. The cascade is Marten's `on_delete: :cascade` /
+  `:set_null` on each reference, run by the ORM inside that transaction; Marten migrations create
+  plain foreign keys without database-level `ON DELETE` actions (corrected 2026-11-20, Phase 1.1
+  review). Every new table that references a user therefore declares `on_delete:`. Shared feeds and entries go with the next cleanup
   (ADR-0025). The response signs out and sends `Clear-Site-Data` like sign-out (ADR-0021).
 - The last admin cannot delete their own account; the page says to make someone else admin first
   or to use `bin/manage create_admin`.

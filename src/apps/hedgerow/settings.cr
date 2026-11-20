@@ -20,6 +20,8 @@ module Hedgerow
     property max_subscriptions : Int32 = 1000
     property default_time_zone : String = "UTC"
     property contact_url : String? = nil
+    # Production without HEDGEROW_INSECURE_HTTP: refuse plain HTTP, HSTS, `Secure` cookies (ADR-0024).
+    property? enforce_https : Bool = false
 
     def self.parse_csv(raw : String?) : Array(String)
       return [] of String if raw.nil?
@@ -87,11 +89,15 @@ module Hedgerow
       config.host = "0.0.0.0"
       config.secret_key = secret_key
       config.allowed_hosts = allowed_hosts
+      config.use_x_forwarded_proto = true # believed only from trusted proxies (Accounts::ClientIP)
       config.templates.cached = true
       config.assets.manifests = ["src/manifest.json"]
       unless config.middleware.includes?(Marten::Middleware::AssetServing)
-        config.middleware = [Marten::Middleware::AssetServing] + config.middleware
+        # After SecurityHeaders, so assets get its headers and the plain-HTTP refusal too.
+        index = (config.middleware.index(Hedgerow::SecurityHeaders) || -1) + 1
+        config.middleware = config.middleware.dup.insert(index, Marten::Middleware::AssetServing)
       end
+      configure_https!(config, !parse_bool(env["HEDGEROW_INSECURE_HTTP"]?, default: false))
 
       config.database do |db|
         Hedgerow::DB::Dialect.configure_database(
@@ -99,6 +105,23 @@ module Hedgerow
           env["DATABASE_URL"]?.try(&.strip).presence || DEFAULT_PROD_DATABASE_URL,
           env["DATABASE_PASSWORD"]?
         )
+      end
+    end
+
+    # HTTPS rules of ADR-0024; production switches them on unless HEDGEROW_INSECURE_HTTP is set.
+    def self.configure_https!(config : Marten::Conf::GlobalSettings, enabled : Bool) : Nil
+      config.hedgerow.as(Settings).enforce_https = enabled
+      config.sessions.cookie_secure = enabled
+      config.csrf.cookie_secure = enabled
+    end
+
+    # Logged at every start while production runs over plain HTTP (ADR-0024).
+    def self.log_insecure_http_warning(settings : Settings = Hedgerow.settings, production : Bool = Marten.env.production?) : Nil
+      return unless production && settings.insecure_http?
+
+      Marten::Log.warn do
+        "HEDGEROW_INSECURE_HTTP is set: serving plain HTTP without Secure cookies or HSTS. " \
+        "Put a TLS proxy in front and list it in HEDGEROW_TRUSTED_PROXIES instead."
       end
     end
   end

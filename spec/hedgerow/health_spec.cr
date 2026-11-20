@@ -1,6 +1,11 @@
 require "../spec_helper"
 
 describe Hedgerow::HealthHandler do
+  it "advertises only safe methods" do
+    response = Marten::Spec.client.options("/health")
+    response.headers["Allow"].should eq "GET, HEAD, OPTIONS"
+  end
+
   it "answers 200 ok after running SELECT 1 against the database" do
     response = Marten::Spec.client.get("/health")
 

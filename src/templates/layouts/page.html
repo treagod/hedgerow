@@ -1,0 +1,22 @@
+{% extend "layouts/base.html" %}
+{% block body %}
+<div class="app-page">
+  <header class="app-page-header">
+    <span class="brand">
+      <img src="{% asset 'illustrations/brand-leaf.svg' %}" alt="" width="27" height="27">
+      <span>{% translate "hedgerow.brand_name" %}</span>
+    </span>
+    <nav class="app-page-nav">
+      <a class="button button-secondary" href="/">{% translate "hedgerow.back_to_reading" %}</a>
+      <form method="post" action="{% url 'sign_out' %}">
+        {% csrf_input %}
+        <button type="submit" class="button button-secondary">{% translate "accounts.sign_out" %}</button>
+      </form>
+    </nav>
+  </header>
+  <main class="app-page-main">
+    <h1 class="app-page-heading">{% block page_heading %}{% endblock %}</h1>
+    {% block page_content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

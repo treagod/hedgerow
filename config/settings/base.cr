@@ -16,17 +16,57 @@ Marten.configure do |config|
     MartenImportmap::App,
     MartenStimulus::App,
     MartenLucide::App,
-    Hedgerow::App,
+    MartenAuth::App,
+    Accounts::App,
+    Hedgerow::App, # last: its {% importmap %} tag replaces MartenImportmap's
   ] of Marten::Apps::Config.class
 
+  # Order matters. ClientIP first: Marten memoizes the scheme from X-Forwarded-Proto. Production
+  # inserts AssetServing right after SecurityHeaders (Hedgerow::Settings.configure_production!).
   config.middleware = [
+    Accounts::ClientIP::Middleware,
     Marten::Middleware::I18n,
+    Hedgerow::SecurityHeaders,
+    Marten::Middleware::Session,
+    MartenAuth::Middleware,
+    Accounts::LocaleMiddleware,
+    Accounts::ThemeCookieMiddleware,
+    Accounts::RequireSignIn,
+    Hedgerow::Throttle,
   ] of Marten::Middleware.class
 
   config.templates.context_producers = [
     Marten::Template::ContextProducer::I18n,
     Marten::Template::ContextProducer::Request,
+    Accounts::ThemeContextProducer,
   ]
+
+  # Accounts and sessions (ADR-0004, ADR-0023). `Secure` is set by configure_https! (ADR-0024).
+  config.auth.as(MartenAuth::Settings).user_model = Accounts::User
+  config.sessions.store = :accounts
+  config.sessions.cookie_name = "hedgerow_session"
+  config.sessions.cookie_http_only = true
+  config.sessions.cookie_same_site = "Lax"
+  config.sessions.cookie_max_age = 30 * 24 * 3600
+  config.csrf.cookie_http_only = true # Turbo reads the token from <meta name="csrf-token">
+  config.request_max_body_size = 2 * 1024 * 1024
+
+  # Rate limits (ADR-0017), applied by Hedgerow::Throttle: every matching rule counts.
+  by_address = ->(r : Marten::HTTP::Request) { r.client_ip_address || "unknown" }
+  by_user = ->(r : Marten::HTTP::Request) { "user:#{r.user_id}" }
+  by_email = ->(r : Marten::HTTP::Request) { "email:#{r.data["email"]?.to_s.strip.downcase}" }
+  throttle = config.throttle.as(MartenThrottle::Settings)
+  # Weight the previous bucket so counters carry over when the current bucket rolls over.
+  throttle.default_strategy = MartenThrottle::StrategyName::SlidingWindow
+  throttle.draw do
+    rule "sign_in_address", "/sign-in", limit: 5, per: 1.minute, methods: ["POST"], identifier: by_address
+    rule "sign_in_email", "/sign-in", limit: 10, per: 15.minutes, methods: ["POST"], identifier: by_email
+    rule "sign_up_address", "/sign-up", limit: 5, per: 10.minutes, methods: ["POST"], identifier: by_address
+    {"password" => "/settings/password", "delete_account" => "/settings/delete-account"}.each do |name, path|
+      rule "#{name}_user", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_user
+      rule "#{name}_address", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_address
+    end
+  end
 
   lucide = config.lucide.as(MartenLucide::Settings)
   lucide.version = "1.37.0"

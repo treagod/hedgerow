@@ -1,0 +1,51 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "accounts.admin.users.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "accounts.admin.users.heading" %}{% endblock %}
+{% block page_content %}
+{% include "accounts/_admin_nav.html" with admin_page="users" %}
+{% if last_admin %}<p class="app-notice app-notice-error" role="alert">{% translate "accounts.admin.last_admin" %}</p>{% endif %}
+<div class="app-table-wrap">
+  <table class="app-table">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "accounts.admin.users.email" %}</th>
+        <th scope="col">{% translate "accounts.admin.users.role" %}</th>
+        <th scope="col">{% translate "accounts.admin.users.actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for member in users %}
+      <tr>
+        <td>{{ member.email }}{% if member.pk == user.pk %} {% translate "accounts.admin.users.you" %}{% endif %}</td>
+        <td>{% if member.admin %}{% translate "accounts.admin.users.admin" %}{% else %}{% translate "accounts.admin.users.member" %}{% endif %}</td>
+        <td class="app-table-actions">
+          <form method="post" action="{% url 'admin_user_admin' id: member.pk %}">
+            {% csrf_input %}
+            {% if member.admin %}
+            <input type="hidden" name="admin" value="false">
+            <button type="submit" class="button button-secondary">{% translate "accounts.admin.users.remove_admin" %}</button>
+            {% else %}
+            <input type="hidden" name="admin" value="true">
+            <button type="submit" class="button button-secondary">{% translate "accounts.admin.users.make_admin" %}</button>
+            {% endif %}
+          </form>
+          {% if member.pk != user.pk %}
+          <form method="post" action="{% url 'admin_user_delete' id: member.pk %}">
+            {% csrf_input %}
+            <button type="button" class="button app-button-danger" popovertarget="delete-user-{{ member.pk }}">{% translate "accounts.admin.users.delete" %}</button>
+            <div id="delete-user-{{ member.pk }}" class="app-popover" popover>
+              <p>{% translate "accounts.admin.users.delete_confirm" email: member.email %}</p>
+              <div class="app-popover-actions">
+                <button type="button" class="button button-secondary" popovertarget="delete-user-{{ member.pk }}" popovertargetaction="hide">{% translate "accounts.admin.users.cancel" %}</button>
+                <button type="submit" class="button app-button-danger">{% translate "accounts.admin.users.delete_submit" %}</button>
+              </div>
+            </div>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

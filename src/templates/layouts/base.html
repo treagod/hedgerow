@@ -11,6 +11,8 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F6F1">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101B16">
   {% endif %}
+  {# Turbo never copies data-theme on <html>: a changed theme forces a full page load. #}
+  <meta name="hedgerow-theme" content="{{ theme }}" data-turbo-track="reload">
   <meta name="csrf-token" content="{% csrf_token %}">
   <meta name="csp-nonce" content="{{ request.content_security_policy_nonce }}">
   <title>{% block title %}{% translate "hedgerow.brand_name" %}{% endblock %}</title>

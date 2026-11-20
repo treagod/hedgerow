@@ -1,6 +1,6 @@
 require "../spec_helper"
 
-describe Hedgerow::SignInHandler do
+describe Accounts::SignInHandler do
   it "renders exactly one inline script, the importmap, with the request's CSP nonce" do
     html = Marten::Spec.client.get("/sign-in").content
     nonce = html.match!(/<meta name="csp-nonce" content="([^"]+)">/)[1]

@@ -69,6 +69,20 @@
     color: var(--color-text);
   }
 
+  /* One-column pages: settings and admin. */
+  .app-page { min-height: 100dvh; background: var(--color-canvas); }
+  .app-page-header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+    max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-6);
+  }
+  .app-page-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .app-page-nav form { margin: 0; }
+  .app-page-main { max-width: 760px; margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-16); }
+  .app-page-heading {
+    margin: 0 0 var(--space-6);
+    font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; letter-spacing: -.035em;
+  }
+
   /* Tablet / small laptop: list + reader, sidebar becomes an optional drawer. */
   @media (min-width: 768px) and (max-width: 1199px) {
     .app-app { grid-template-columns: minmax(320px, 37%) minmax(0, 1fr); }
@@ -108,5 +122,7 @@
     .app-app[data-mobile-view="reader"] .app-mobile-nav { display: none; }
     .app-reader-toolbar { position: sticky; top: 0; z-index: 4; background: var(--color-reader); margin-bottom: var(--space-6); }
     .app-auth-card { padding: var(--space-6); }
+    .app-page-header { padding: var(--space-4); }
+    .app-page-main { padding: var(--space-2) var(--space-4) var(--space-12); }
   }
 }

@@ -1,9 +1,15 @@
 # Third-party shards.
 require "marten"
+# Before the apps: migrations and management commands under src/apps/** subclass marten/cli types.
+require "marten/cli"
 require "./ext/marten_query_params_template_fix"
+require "./ext/marten_request_logging"
+require "./ext/marten_error_headers"
 require "marten_turbo"
 require "marten_stimulus"
 require "marten_lucide"
+require "marten_auth"
+require "marten_throttle"
 require "sqlite3"
 require "pg"
 

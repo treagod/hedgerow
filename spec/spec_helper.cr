@@ -3,6 +3,8 @@ ENV["MARTEN_ENV"] = "test"
 require "spec"
 require "../src/cli"
 require "marten/spec"
+require "./support/accounts"
+require "./support/browser"
 
 module Marten::Spec
   def self.setup_databases

@@ -1,0 +1,6 @@
+<div class="app-field">
+  <label for="{{ field.id }}">{% translate label %}</label>
+  <input id="{{ field.id }}" name="{{ field.id }}" type="{{ type }}" autocomplete="{{ autocomplete }}" required{% if type != "password" %} value="{{ field.value }}"{% endif %}{% if field.errored? %} aria-invalid="true" aria-describedby="{{ field.id }}-error"{% elsif hint %} aria-describedby="{{ field.id }}-hint"{% endif %}>
+  {% if hint %}<p class="app-field-hint" id="{{ field.id }}-hint">{% translate hint %}</p>{% endif %}
+  {% if field.errored? %}<p class="app-field-error" id="{{ field.id }}-error">{% for error in field.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+</div>

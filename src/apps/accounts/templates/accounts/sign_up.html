@@ -1,0 +1,24 @@
+{% extend "layouts/auth.html" %}
+{% block title %}{% translate "accounts.sign_up.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block auth_heading %}{% translate "accounts.sign_up.heading" %}{% endblock %}
+{% block auth_content %}
+{% if closed == "not_set_up" %}
+{% include "accounts/_not_set_up.html" %}
+{% elsif closed == "closed" %}
+<p class="app-notice" role="status">{% translate "accounts.sign_up.closed.closed" %}</p>
+{% elsif closed == "invite_required" %}
+<p class="app-notice" role="status">{% translate "accounts.sign_up.closed.invite_required" %}</p>
+{% elsif closed == "invite_invalid" %}
+<p class="app-notice app-notice-error" role="alert">{% translate "accounts.sign_up.closed.invite_invalid" %}</p>
+{% else %}
+<form method="post" action="{% url 'sign_up' %}" class="app-form">
+  {% csrf_input %}
+  <input type="hidden" name="invite" value="{{ schema.invite.value }}">
+  {% include "accounts/_errors.html" %}
+  {% include "accounts/_field.html" with field=schema.email, label="accounts.email", type="email", autocomplete="username", hint=nil %}
+  {% include "accounts/_field.html" with field=schema.password, label="accounts.password", type="password", autocomplete="new-password", hint="accounts.password_rule" %}
+  <button type="submit" class="button">{% translate "accounts.sign_up.submit" %}</button>
+</form>
+{% endif %}
+<p class="app-form-footer">{% translate "accounts.sign_up.have_account" %} <a href="{% url 'sign_in' %}">{% translate "accounts.sign_up.sign_in_link" %}</a></p>
+{% endblock %}

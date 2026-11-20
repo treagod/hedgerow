@@ -28,6 +28,7 @@ podman run -d \
   -p "127.0.0.1:${PORT}:8000" \
   -e HEDGEROW_SECRET_KEY="smoke-test-secret-key" \
   -e HEDGEROW_ALLOWED_HOSTS="127.0.0.1,localhost" \
+  -e HEDGEROW_INSECURE_HTTP=true \
   "$IMAGE" >/dev/null
 
 echo "==> Waiting for http://127.0.0.1:${PORT}/health..."
@@ -103,6 +104,16 @@ for url in $preloaded_fonts; do
 done
 for url in $scripts; do expect "$url" text/javascript; done
 
+echo "==> Creating the first admin as the README says..."
+grep -q "This instance is not set up yet" <<<"$sign_in_html"
+printf 'smoke synthetic passphrase\n' |
+  podman exec -i "$CONTAINER" /app/bin/manage create_admin admin@example.test --password-stdin >/dev/null
+# No pipes into grep -q: it stops reading early and pipefail turns that into SIGPIPE.
+grep -q 'name="password"' <<<"$(curl -fsS "${base}/sign-in")"
+grep -q "HEDGEROW_INSECURE_HTTP is set" <<<"$(podman logs "$CONTAINER" 2>&1)"
+echo "    create_admin works; /sign-in shows the form; the plain-HTTP warning is logged"
+
+podman exec "$CONTAINER" test -r /usr/share/zoneinfo/zone.tab # the time-zone list (ADR-0026)
 podman exec "$CONTAINER" test -r /app/cache/marten-lucide/1.37.0.json
 podman exec "$CONTAINER" test ! -e /app/cache/crystal
 podman exec "$CONTAINER" test ! -e /app/cache/shards

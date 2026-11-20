@@ -1,0 +1,96 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "accounts.settings.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "accounts.settings.heading" %}{% endblock %}
+{% block page_content %}
+{% if saved %}<p class="app-notice" role="status">{% translate "accounts.settings.saved" %}</p>{% endif %}
+
+<section class="app-section" aria-labelledby="theme-heading">
+  <h2 class="app-section-heading" id="theme-heading">{% translate "accounts.settings.theme.heading" %}</h2>
+  <form method="post" action="{% url 'settings_theme' %}" class="app-form">
+    {% csrf_input %}
+    <fieldset class="app-segmented"{% if theme_schema.theme.errored? %} aria-describedby="theme-error"{% endif %}>
+      <legend class="app-visually-hidden">{% translate "accounts.settings.theme.heading" %}</legend>
+      <label><input type="radio" name="theme" value="system"{% if user.theme == "system" %} checked{% endif %}> {% translate "accounts.settings.theme.system" %}</label>
+      <label><input type="radio" name="theme" value="light"{% if user.theme == "light" %} checked{% endif %}> {% translate "accounts.settings.theme.light" %}</label>
+      <label><input type="radio" name="theme" value="dark"{% if user.theme == "dark" %} checked{% endif %}> {% translate "accounts.settings.theme.dark" %}</label>
+    </fieldset>
+    {% if theme_schema.theme.errored? %}<p class="app-field-error" id="theme-error">{% for error in theme_schema.theme.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    <button type="submit" class="button button-secondary">{% translate "accounts.settings.save" %}</button>
+  </form>
+</section>
+
+<section class="app-section" aria-labelledby="locale-heading">
+  <h2 class="app-section-heading" id="locale-heading">{% translate "accounts.settings.locale.heading" %}</h2>
+  <form method="post" action="{% url 'settings_locale' %}" class="app-form">
+    {% csrf_input %}
+    <div class="app-field">
+      <label for="locale" class="app-visually-hidden">{% translate "accounts.settings.locale.heading" %}</label>
+      <select id="locale" name="locale"{% if locale_schema.locale.errored? %} aria-invalid="true" aria-describedby="locale-error"{% endif %}>
+        <option value=""{% unless user.locale %} selected{% endunless %}>{% translate "accounts.settings.locale.browser" %}</option>
+        <option value="en" lang="en"{% if user.locale == "en" %} selected{% endif %}>{% translate "accounts.settings.locale.en" %}</option>
+        <option value="de" lang="de"{% if user.locale == "de" %} selected{% endif %}>{% translate "accounts.settings.locale.de" %}</option>
+      </select>
+      {% if locale_schema.locale.errored? %}<p class="app-field-error" id="locale-error">{% for error in locale_schema.locale.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
+    <button type="submit" class="button button-secondary">{% translate "accounts.settings.save" %}</button>
+  </form>
+</section>
+
+<section class="app-section" aria-labelledby="time-zone-heading">
+  <h2 class="app-section-heading" id="time-zone-heading">{% translate "accounts.settings.time_zone.heading" %}</h2>
+  <form method="post" action="{% url 'settings_time_zone' %}" class="app-form">
+    {% csrf_input %}
+    <div class="app-field">
+      <label for="time_zone" class="app-visually-hidden">{% translate "accounts.settings.time_zone.heading" %}</label>
+      <select id="time_zone" name="time_zone"{% if time_zone_schema.time_zone.errored? %} aria-invalid="true" aria-describedby="time_zone-error"{% else %} aria-describedby="time_zone-hint"{% endif %}>
+        {% for zone in time_zones %}<option{% if zone == user.time_zone %} selected{% endif %}>{{ zone }}</option>{% endfor %}
+      </select>
+      <p class="app-field-hint" id="time_zone-hint">{% translate "accounts.settings.time_zone.local_time" time: local_time %}</p>
+      {% if time_zone_schema.time_zone.errored? %}<p class="app-field-error" id="time_zone-error">{% for error in time_zone_schema.time_zone.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
+    <button type="submit" class="button button-secondary">{% translate "accounts.settings.save" %}</button>
+  </form>
+</section>
+
+<section class="app-section" aria-labelledby="password-heading">
+  <h2 class="app-section-heading" id="password-heading">{% translate "accounts.settings.password.heading" %}</h2>
+  <form method="post" action="{% url 'settings_password' %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "accounts.settings.password.note" %}</p>
+    {% include "accounts/_field.html" with field=password_schema.current_password, label="accounts.settings.password.current", type="password", autocomplete="current-password", hint=nil %}
+    {% include "accounts/_field.html" with field=password_schema.new_password, label="accounts.settings.password.new", type="password", autocomplete="new-password", hint="accounts.password_rule" %}
+    <button type="submit" class="button button-secondary">{% translate "accounts.settings.password.submit" %}</button>
+  </form>
+</section>
+
+{% if user.admin %}
+<section class="app-section" aria-labelledby="admin-heading">
+  <h2 class="app-section-heading" id="admin-heading">{% translate "accounts.settings.admin_heading" %}</h2>
+  <ul class="app-link-list">
+    <li><a href="{% url 'admin_users' %}">{% translate "accounts.admin.users.title" %}</a></li>
+    <li><a href="{% url 'admin_invitations' %}">{% translate "accounts.admin.invitations.title" %}</a></li>
+  </ul>
+</section>
+{% endif %}
+
+<section class="app-section app-section-danger" aria-labelledby="delete-heading">
+  <h2 class="app-section-heading" id="delete-heading">{% translate "accounts.settings.delete.heading" %}</h2>
+  {% if last_admin %}
+  <p class="app-notice" role="status">{% translate "accounts.settings.delete.last_admin" %}</p>
+  {% else %}
+  <form method="post" action="{% url 'settings_delete_account' %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "accounts.settings.delete.body" %}</p>
+    {% include "accounts/_field.html" with field=delete_schema.password, label="accounts.password", type="password", autocomplete="current-password", hint=nil %}
+    <button type="button" class="button app-button-danger" popovertarget="delete-confirm">{% translate "accounts.settings.delete.submit" %}</button>
+    <div id="delete-confirm" class="app-popover" popover>
+      <p>{% translate "accounts.settings.delete.confirm" %}</p>
+      <div class="app-popover-actions">
+        <button type="button" class="button button-secondary" popovertarget="delete-confirm" popovertargetaction="hide">{% translate "accounts.settings.delete.cancel" %}</button>
+        <button type="submit" class="button app-button-danger">{% translate "accounts.settings.delete.confirm_submit" %}</button>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

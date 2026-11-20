@@ -1,5 +1,7 @@
 module Hedgerow
   class HealthHandler < Marten::Handler
+    http_method_names :get, :head, :options
+
     @@connection_override : Marten::DB::Connection::Base? = nil
 
     def self.with_connection(conn : Marten::DB::Connection::Base, &)

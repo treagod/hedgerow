@@ -19,8 +19,8 @@ needs_rebuild() {
 if needs_rebuild bin/manage; then
   crystal build manage.cr -o bin/manage
 fi
-if needs_rebuild bin/server; then
-  crystal build src/server.cr -o bin/server
+if needs_rebuild tmp/e2e-server; then
+  crystal build --release src/server.cr -o tmp/e2e-server
 fi
 
 case "$DB_URL" in
@@ -48,6 +48,9 @@ case "$DB_URL" in
 esac
 
 MARTEN_ENV=test DATABASE_URL="$DB_URL" ./bin/manage migrate
+# The admin e2e/global-setup.ts signs in as; the password is synthetic (e2e/support/users.ts).
+printf '%s\n' 'e2e synthetic passphrase' |
+  MARTEN_ENV=test DATABASE_URL="$DB_URL" ./bin/manage create_admin admin@example.test --password-stdin
 
 exec env \
   MARTEN_ENV=test \
@@ -55,4 +58,4 @@ exec env \
   HEDGEROW_REGISTRATION=open \
   DATABASE_URL="$DB_URL" \
   PORT=8100 \
-  ./bin/server
+  ./tmp/e2e-server

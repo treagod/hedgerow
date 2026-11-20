@@ -79,6 +79,7 @@ COPY --from=build /app/assets /app/assets
 COPY --from=build /app/cache/marten-lucide /app/cache/marten-lucide
 COPY --from=build /app/src/manifest.json /app/src/manifest.json
 COPY --from=build /app/src/templates /app/src/templates
+COPY --from=build /app/src/apps/accounts/templates /app/src/apps/accounts/templates
 COPY --from=build /app/src/locales /app/src/locales
 COPY --from=build /app/src/assets/js/controllers /app/src/assets/js/controllers
 COPY --from=build /app/lib/marten/src/marten/locales /app/lib/marten/src/marten/locales
