@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en">
+  <title>Hedgerow Test Feed</title>
+  <link rel="self" href="https://feeds.example/atom.xml"/>
+  <link href="https://feeds.example/"/>
+  <id>tag:feeds.example,2026:feed</id>
+  <updated>2026-11-20T10:00:00Z</updated>
+  <author><name>Grace</name></author>
+  <entry>
+    <title type="html">Second &lt;em&gt;post&lt;/em&gt;</title>
+    <link rel="alternate" type="text/html" href="https://feeds.example/posts/2"/>
+    <id>https://feeds.example/posts/2</id>
+    <published>2026-11-20T10:00:00Z</published>
+    <updated>2026-11-21T12:00:00Z</updated>
+    <author><name>Ada</name></author>
+    <summary>Second summary</summary>
+    <content type="html">&lt;p&gt;Second &lt;b&gt;post&lt;/b&gt; body.&lt;/p&gt;&lt;img src="https://feeds.example/images/2.png"&gt;</content>
+    <media:thumbnail url="https://feeds.example/images/2.png"/>
+  </entry>
+  <entry>
+    <title>First post</title>
+    <link href="https://feeds.example/posts/1"/>
+    <id>https://feeds.example/posts/1</id>
+    <updated>2026-11-19T08:30:00Z</updated>
+    <summary type="text">First summary</summary>
+    <content type="html"><![CDATA[<p>First body.</p><img src="https://feeds.example/images/1.png">]]></content>
+  </entry>
+</feed>

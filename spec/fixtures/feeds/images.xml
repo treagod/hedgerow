@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Images</title>
+    <link>https://images.example/</link>
+    <item>
+      <guid>thumbnail</guid>
+      <media:content url="https://images.example/content.jpg" medium="image"/>
+      <media:thumbnail url="https://images.example/thumb.jpg"/>
+    </item>
+    <item>
+      <guid>content</guid>
+      <media:content url="https://images.example/video.mp4" type="video/mp4"/>
+      <media:content url="https://images.example/content.jpg" medium="image"/>
+    </item>
+    <item>
+      <guid>group</guid>
+      <media:group><media:thumbnail url="https://images.example/group.jpg"/></media:group>
+    </item>
+    <item>
+      <guid>enclosure</guid>
+      <media:content url="https://images.example/video.mp4" type="video/mp4"/>
+      <enclosure url="https://images.example/audio.mp3" type="audio/mpeg" length="1"/>
+      <enclosure url="https://images.example/enclosure.jpg" type="image/jpeg" length="1"/>
+    </item>
+    <item>
+      <guid>first-img</guid>
+      <enclosure url="https://images.example/audio.mp3" type="audio/mpeg" length="1"/>
+      <description><![CDATA[<p>Text <img alt="no src"><img src="https://images.example/first.png"><img src="second.png"></p>]]></description>
+    </item>
+    <item>
+      <guid>uppercase</guid>
+      <description><![CDATA[<P>Text <IMG SRC="/photo.png" ALT="x"></P>]]></description>
+    </item>
+    <item>
+      <guid>none</guid>
+      <description>No image at all.</description>
+    </item>
+  </channel>
+</rss>

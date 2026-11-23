@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Dates</title>
+    <link>https://dates.example/</link>
+    <item><guid>gmt</guid><pubDate>Fri, 20 Nov 2026 10:00:00 GMT</pubDate></item>
+    <item><guid>ut</guid><pubDate>Fri, 20 Nov 2026 10:00:00 UT</pubDate></item>
+    <item><guid>est</guid><pubDate>Fri, 20 Nov 2026 05:00:00 EST</pubDate></item>
+    <item><guid>edt</guid><pubDate>Fri, 20 Nov 2026 06:00:00 EDT</pubDate></item>
+    <item><guid>pst</guid><pubDate>Fri, 20 Nov 2026 02:00:00 PST</pubDate></item>
+    <item><guid>numeric</guid><pubDate>Fri, 20 Nov 2026 11:00:00 +0100</pubDate></item>
+    <item><guid>no-weekday</guid><pubDate>20 Nov 2026 10:00:00 -0000</pubDate></item>
+    <item><guid>no-seconds</guid><pubDate>Fri, 20 Nov 2026 10:00 GMT</pubDate></item>
+    <item><guid>rfc3339</guid><dc:date>2026-11-20T11:00:00+01:00</dc:date></item>
+    <item><guid>fraction</guid><dc:date>2026-11-20T10:00:00.123Z</dc:date></item>
+    <item><guid>missing</guid></item>
+    <item><guid>garbage</guid><pubDate>yesterday-ish</pubDate></item>
+  </channel>
+</rss>

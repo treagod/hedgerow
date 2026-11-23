@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Relative URLs</title>
+    <link>/blog/</link>
+    <item>
+      <title>Relative entry URL</title>
+      <link>posts/a</link>
+      <description><![CDATA[<p><img src="img/a.png"></p>]]></description>
+    </item>
+    <item>
+      <title>No entry URL</title>
+      <guid isPermaLink="false">b-1</guid>
+      <media:thumbnail url="thumb/b.png"/>
+    </item>
+    <item>
+      <title>Absolute entry URL</title>
+      <link>https://other.example/c/</link>
+      <enclosure url="c.jpg" type="image/jpeg" length="1"/>
+    </item>
+    <item>
+      <title>Unsafe entry URL</title>
+      <link>javascript:alert(1)</link>
+      <media:thumbnail url="data:image/png;base64,AAAA"/>
+    </item>
+  </channel>
+</rss>

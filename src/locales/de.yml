@@ -14,6 +14,10 @@ de:
       heading: "Zu viele Versuche"
       body: "Warte ein paar Minuten und versuch es dann noch einmal."
       back: "Zurück zur Anmeldung"
+  fetching:
+    discovery:
+      not_found: "Unter dieser Adresse ist kein Feed zu finden."
+      timeout: "In der vorgesehenen Zeit kein Feed gefunden."
   accounts:
     email: "E-Mail"
     password: "Passwort"

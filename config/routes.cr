@@ -16,6 +16,8 @@ Marten.routes.draw do
   path "/admin/invitations", Accounts::AdminInvitationsHandler, name: "admin_invitations"
   path "/admin/invitations/<id:pk>/revoke", Accounts::AdminInvitationRevokeHandler, name: "admin_invitation_revoke"
 
+  path "/img/<sig:str>/<b64:str>", Reader::ImageProxyHandler, name: "image_proxy"
+
   if (Marten.env.development? || Marten.env.test?) && Marten.settings.assets.url.starts_with?("/")
     path "#{Marten.settings.assets.url}<path:path>", Marten::Handlers::Defaults::Development::ServeAsset, name: "assets"
   end

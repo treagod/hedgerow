@@ -1,6 +1,6 @@
 module Accounts
   # Every route but the public ones needs a signed-in user; `/admin` answers 404 to everyone who is
-  # not an admin (ADR-0004).
+  # not an admin (ADR-0004), `/img/` to everyone signed out (ADR-0011).
   class RequireSignIn < Marten::Middleware
     PUBLIC = {"/health", "/sign-in", "/sign-up", "/manifest.webmanifest", "/sw.js", "/offline"}
 
@@ -10,6 +10,8 @@ module Accounts
 
       if path == "/admin" || path.starts_with?("/admin/")
         raise Marten::HTTP::Errors::NotFound.new("Not found") unless user.try(&.admin?)
+      elsif path.starts_with?("/img/")
+        raise Marten::HTTP::Errors::NotFound.new("Not found") unless user
       elsif user.nil? && !public?(path)
         return Marten::HTTP::Response::Found.new(Marten.routes.reverse("sign_in"))
       end

@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-23 (Phase 1.2): SafeHTTP writes the request and reads the response itself on the
+checked socket instead of handing it to `HTTP::Client`, see point 3.
+
 ## Context
 Hedgerow fetches URLs that users and feeds supply: feeds, discovery pages, article pages, images.
 Any of them can point at the host's own network, directly, through a redirect, or through a DNS
@@ -21,8 +24,10 @@ For the first URL and for every redirect hop, `SafeHTTP`:
    A host written as an IP literal (decimal, hex, octal, or bracketed IPv6) goes through the same
    check after parsing.
 3. Connects to the address it just checked, not to the name: it opens the TCP socket to that IP,
-   wraps it in TLS with the original host name for SNI and certificate verification, and hands the
-   socket to `HTTP::Client`. A DNS answer that changes between check and connect cannot be used.
+   wraps it in TLS with the original host name for SNI and certificate verification, and writes the
+   request and reads the response itself on that socket. It does not use `HTTP::Client`'s request
+   loop, whose retry swallowed errors raised while reading the body and reconnected by host name.
+   A DNS answer that changes between check and connect cannot be used.
 4. Applies the limits from ADR-0008 (size, 5 redirects) and never follows a redirect on its own.
 5. Enforces a **deadline per call**, covering DNS, connect, TLS, every redirect hop and the body:
    30 s for the worker's feed and page fetches, 10 s for anything inside a web request (subscribe

@@ -1,4 +1,6 @@
+require "compress/gzip"
 require "http/server"
+require "json"
 require "mime"
 
 module HedgerowTest
@@ -12,6 +14,7 @@ module HedgerowTest
     @server : HTTP::Server
     @mutex = Mutex.new
     @counts = Hash(String, Int32).new(0)
+    @requests = [] of String
     @in_flight = 0
     @max_concurrency = 0
     @in_flight_by_path = Hash(String, Int32).new(0)
@@ -55,6 +58,11 @@ module HedgerowTest
       @mutex.synchronize { @counts[path] }
     end
 
+    # Request paths in the order they arrived.
+    def requests : Array(String)
+      @mutex.synchronize { @requests.dup }
+    end
+
     def max_concurrency : Int32
       @mutex.synchronize { @max_concurrency }
     end
@@ -66,6 +74,7 @@ module HedgerowTest
     def reset_stats! : Nil
       @mutex.synchronize do
         @counts.clear
+        @requests.clear
         @in_flight = 0
         @max_concurrency = 0
         @in_flight_by_path.clear
@@ -84,10 +93,59 @@ module HedgerowTest
 
       record_enter(path)
       begin
-        serve_fixture(context, path)
+        serve_dynamic(context, path) || serve_fixture(context, path)
       ensure
         record_leave(path)
       end
+    end
+
+    # Routes added as phases need them (PLAN "Test infrastructure"). Returns false for a file path.
+    private def serve_dynamic(context : HTTP::Server::Context, path : String) : Bool
+      target = context.request.resource # as sent: reading query_params re-encodes the query
+      params = context.request.query_params
+      response = context.response
+      case path
+      when %r{\A/redirect/(30[12378])\z}
+        response.status_code = $1.to_i
+        params["to"]?.try { |to| response.headers["Location"] = to }
+      when "/slow"
+        sleep params["ms"].to_i.milliseconds
+        if to = params["to"]?
+          response.status_code = 302
+          response.headers["Location"] = to
+        else
+          response.content_type = "text/plain; charset=utf-8"
+          response.print("ok")
+        end
+      when "/big"
+        response.content_type = "application/octet-stream"
+        bytes = params["bytes"].to_i
+        chunk = Bytes.new(64 * 1024, 'x'.ord.to_u8)
+        while bytes > 0
+          response.write(chunk[0, {bytes, chunk.size}.min])
+          bytes -= chunk.size
+        end
+      when "/gzip"
+        response.content_type = "application/octet-stream"
+        response.headers["Content-Encoding"] = "gzip"
+        bytes = params["bytes"].to_i
+        chunk = Bytes.new(64 * 1024)
+        Compress::Gzip::Writer.open(response) do |gzip|
+          while bytes > 0
+            gzip.write(chunk[0, {bytes, chunk.size}.min])
+            bytes -= chunk.size
+          end
+        end
+      when %r{\A/echo(/|\z)}
+        response.content_type = "application/json"
+        response.headers["X-Request-Target"] = target
+        context.request.headers.to_h.transform_values(&.join(", ")).to_json(response)
+      else
+        return false
+      end
+      true
+    rescue IO::Error
+      true # the client hung up (a deadline or size limit in a spec)
     end
 
     private def serve_fixture(context : HTTP::Server::Context, path : String) : Nil
@@ -109,13 +167,15 @@ module HedgerowTest
         return
       end
 
-      context.response.content_type = MIME.from_filename?(candidate) || "application/octet-stream"
+      context.response.content_type = context.request.query_params["content_type"]? ||
+                                      MIME.from_filename?(candidate) || "application/octet-stream"
       File.open(candidate) { |file| IO.copy(file, context.response) }
     end
 
     private def record_enter(path : String) : Nil
       @mutex.synchronize do
         @counts[path] += 1
+        @requests << path
         @in_flight += 1
         @max_concurrency = @in_flight if @in_flight > @max_concurrency
 

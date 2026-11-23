@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Hedgerow Test Feed</title>
+    <link>https://feeds.example/</link>
+    <description>A synthetic feed for the parser specs</description>
+    <language>en</language>
+    <item>
+      <title>Second post</title>
+      <link>https://feeds.example/posts/2</link>
+      <guid isPermaLink="true">https://feeds.example/posts/2</guid>
+      <dc:creator>Ada</dc:creator>
+      <pubDate>Fri, 20 Nov 2026 10:00:00 GMT</pubDate>
+      <description>Second summary</description>
+      <content:encoded><![CDATA[<p>Second <b>post</b> body.</p><img src="https://feeds.example/images/2.png">]]></content:encoded>
+      <media:thumbnail url="https://feeds.example/images/2.png"/>
+    </item>
+    <item>
+      <title>First post</title>
+      <link>https://feeds.example/posts/1</link>
+      <guid>https://feeds.example/posts/1</guid>
+      <dc:creator>Grace</dc:creator>
+      <pubDate>Thu, 19 Nov 2026 08:30:00 GMT</pubDate>
+      <description>First summary</description>
+      <content:encoded><![CDATA[<p>First body.</p><img src="https://feeds.example/images/1.png">]]></content:encoded>
+    </item>
+  </channel>
+</rss>

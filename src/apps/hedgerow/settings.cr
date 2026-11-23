@@ -1,4 +1,6 @@
 module Hedgerow
+  VERSION = {{ read_file("#{__DIR__}/../../../shard.yml").lines.find(&.starts_with?("version:")).split(":").last.strip }}
+
   # Application configuration read from environment variables (ADR-0016).
   class Settings < Marten::Conf::Settings
     namespace :hedgerow

@@ -1,0 +1,28 @@
+{
+  "version": "https://jsonfeed.org/version/1",
+  "title": "Hedgerow Test Feed",
+  "home_page_url": "https://feeds.example/",
+  "feed_url": "https://feeds.example/feed.json",
+  "language": "en",
+  "items": [
+    {
+      "id": "https://feeds.example/posts/2",
+      "url": "https://feeds.example/posts/2",
+      "title": "Second post",
+      "author": {"name": "Ada"},
+      "summary": "Second summary",
+      "content_html": "<p>Second <b>post</b> body.</p><img src=\"https://feeds.example/images/2.png\">",
+      "image": "https://feeds.example/images/2.png",
+      "date_published": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "https://feeds.example/posts/1",
+      "url": "https://feeds.example/posts/1",
+      "title": "First post",
+      "author": {"name": "Grace"},
+      "summary": "First summary",
+      "content_html": "<p>First body.</p><img src=\"https://feeds.example/images/1.png\">",
+      "date_published": "2026-11-19T08:30:00Z"
+    }
+  ]
+}

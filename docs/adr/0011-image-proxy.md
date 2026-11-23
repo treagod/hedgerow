@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17). The owner asked for "image proxying or a clear ADR why not".
 
+Corrected 2026-11-23 (Phase 1.2 review): the proxy buffers the image instead of streaming it
+(owner's decision), see point 4.
+
 ## Context
 Article images load from the publisher's server. Loaded directly they tell the publisher the
 reader's IP address and when each article was read (many feeds carry tracking pixels), `http://`
@@ -22,10 +25,13 @@ Proxy them.
      sending no cookies and no referrer;
   3. answers only if the upstream `Content-Type` is `image/jpeg`, `image/png`, `image/gif`,
      `image/webp`, `image/avif` or `image/svg+xml`, otherwise 404;
-  4. streams the body with `Cache-Control: private, max-age=604800, immutable`,
+  4. buffers the body (at most the 10 MB limit, in memory, never on disk) and then answers with `Cache-Control: private, max-age=604800, immutable`,
      `X-Content-Type-Options: nosniff` and
      `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`
      (an SVG opened directly cannot run script on our origin).
+     Buffering keeps every upstream failure a clean 404, because nothing is sent before the fetch
+     has finished; streaming would commit the status first. Revisit if memory becomes a measured
+     problem.
 - Nothing is stored on the server. The browser cache, and in Stage 3 the service worker, hold the
   images.
 - The page's Content-Security-Policy is `img-src 'self' data:` (ADR-0017).

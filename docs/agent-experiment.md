@@ -19,6 +19,8 @@ happened.
 | Reviewer, Phase 1.1 | Codex, `gpt-6.2-sol`, effort high | Re-ran the gate, reviewed the request paths, fixed defects and strengthened specs |
 | Architectural review after Phase 1.1 | Codex, `gpt-6.2-astra`, effort high, sessions `01a1f946` and `01a1ff44` | Read-only review of `main` at `5dbf107` as a Marten/Crystal maintainer; follow-up on `require`s and `collectartifacts` |
 | Fixes from that review | Claude Code, `claude-opus-5-5`, session `520f23f7` | Fixed the findings, re-ran the gate |
+| Implementation agent, Phase 1.2 | Claude Code, `claude-opus-5-5`, session `d90db6f1` (effort not recorded in the transcript; `xhigh` was recommended) | Prompt written by the coordinating Claude session; two Explore subagents and one web-fetch subagent; also applied the review fixes |
+| Reviewer, Phase 1.2 | Codex, `gpt-6.2-sol`, effort high, session `01a20836` | Read-only review; ran the gate from a temporary copy |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -31,6 +33,7 @@ happened.
 | Phase 1.0 Skeleton | Gemini 4 Neon (`agy`) | 13:52–16:49 CET, 2026-11-19 (first file 15:30, all files by about 15:58) | 50,394 main session + 22,356 `DeepInvestigator` + 17,600 `DeepCoder` | 4 | Gate passed as delivered; the review fixed 4 defects and corrected ADR-0002 |
 | Phase 1.1 Accounts and web security | Claude Code, `claude-opus-5-5` | 06:37:58–08:07:57 CET, 2026-11-20 | 278,578 main session + 70,366 across three subagents | 3 from the phase prompt onward | Delivered Crystal specs and smoke passed. Review found defects in logging, sessions, invitation claims and admin changes. |
 | Architectural review (Phases 1.0–1.1) | Codex `gpt-6.2-astra` (review), Claude Code `claude-opus-5-5` (fixes) | review session open 15:05–21:15 CET, 2026-11-20 (wall clock, not working time); follow-up 19:02–19:05 and fixes 19:06–19:34 CET, 2026-11-21 | review 7,051 + follow-up 2,385; fixes 62,633 | review 1, follow-up 2, fixes 1 | 7 findings (1 high, 4 medium, 2 low), all fixed; gate passed; one commit, "Fix findings from architectural review of Phases 1.0-1.1" |
+| Phase 1.2 Fetching core | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` (review) | build 10:25–12:35 CET with a 66-minute usage-limit pause; review 12:42–12:51; fixes 14:12–14:55 CET, 2026-11-23 | build 267,354 + 80,747 across three subagents; review 20,866; fixes 82,016 | build 2 (prompt, one round of two questions), review 1, fixes 2 | Gate passed as delivered; review found 14 (2 high, 6 medium, 6 low); 12 fixed, 1 rejected by the owner, 1 left to the owner |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -349,3 +352,67 @@ The owner handed that to Claude Code (`claude-opus-5-5`, session `3f758fa2`, 07:
 *(assessment)* Both points came from the owner reading the code, not from an agent: the
 Containerfile line was a leftover the first round should have removed, and the casts were noise
 the second round introduced. A human pass over agent-reviewed code still found something.
+
+## Phase 1.2: Fetching core (Claude Opus 5.5, review GPT 6.2 Sol)
+
+**Timeline.** The phase prompt arrived at 10:25 CET on 2026-11-23 and the build report at
+12:35 CET. In between, the session was compacted once (11:02) and stopped at the usage limit from
+11:25 to 12:31, so about 64 minutes were working time *(verified: Claude Code transcript
+`d90db6f1`, synthetic usage-limit messages)*. The Codex review ran 12:42–12:51 CET (session
+`01a20836`, `gpt-6.2-sol`, effort high). The fixes ran 14:12–14:55 CET in the same Claude session
+*(verified: transcripts)*.
+
+**Tokens.** Build: 267,354 output tokens in the main session, plus 29,958 and 47,009 for two
+Explore subagents (lexbor/sanitize APIs, project patterns) and 3,780 for a web-fetch subagent
+(the owner's writing voice for the README), 348,101 in all. Review: 20,866 (10,829 of them
+reasoning). Fixes: 82,016 *(verified: output tokens summed by assistant message ID; Codex
+`token_count` events)*.
+
+**Owner input.** Two questions during the build: the README (PLAN puts it in Phase 1.6; the owner
+asked for a minimal one now, "in my voice from dev.to/treagod with no sign of AI slop text") and
+image buffering (ADR-0011 says the proxy streams; the owner accepted buffering at most 10 MB as a
+noted deviation). Two during the fixes: keep buffering (review finding 5) and the reading of
+ADR-0008's candidate cap (finding 6: only the page-link steps are capped, all 7 well-known paths
+are tried) *(verified: `AskUserQuestion` answers in the transcript)*.
+
+**As delivered.** The gate passed: 272 + 272 examples, Playwright 90 + 20; `bin/smoke-container`
+passed, image 99 MB *(verified: build report; the reviewer's rerun in a temporary copy got the
+same counts)*. The agent reported one further deviation from ADR-0009: SafeHTTP writes the request
+and reads the response itself instead of handing the socket to `HTTP::Client`, whose retry
+swallowed the body-size error and reconnected by host name *(verified: build report and
+`src/apps/fetching/safe_http.cr`)*.
+
+**Review: 14 findings** (2 high, 6 medium, 6 low), verdict "incomplete" *(verified: Codex
+transcript)*.
+
+| # | Severity | Finding | Outcome |
+| --- | --- | --- | --- |
+| 1 | High | Control characters in the request target could inject header lines towards the checked peer | Fixed: `bad-url` on every hop, request line percent-encoded |
+| 2 | High | Local-use NAT64 `64:ff9b:1::/48` could pass via the private-network allowlist | Fixed: always blocked |
+| 3 | Medium | Bad ports and malformed redirects escaped `SafeHTTP::Error` (image proxy 500) | Fixed; also `ImageURL.verify` no longer parses the URL itself |
+| 4 | Medium | Caller headers could override `Host` and `User-Agent` | Fixed: transport headers set last |
+| 5 | Medium | The image proxy buffers instead of streaming | Rejected by the owner (kept buffering) |
+| 6 | Medium | Discovery never reached `/index.xml` and `/feed.json`; weak specs; default deadline untested | Fixed with the owner's reading of ADR-0008 |
+| 7 | Medium | The pass-3 refusal spec bypassed `clean` | Fixed with a test-only hook; found a real bug on the way (`&#13;` made whole entries refused) |
+| 8 | Medium | The guid fallback used the raw link spelling | Fixed: resolved URL |
+| 9 | Low | `width=" 1 "` tracking pixels survived; known-host video embeds dropped | Fixed |
+| 10 | Low | Case-sensitive `<img` precheck; the 200-item spec could not catch wrong ordering | Fixed / coverage added |
+| 11 | Low | A UTF-8 BOM was lost in `Result#text` | Fixed |
+| 12 | Low | Allowlist tested only on `allowed?`; the `HTTP::Client` guard scanned `.cr` files only | Fixed: dialer hook, whole `src/` scanned |
+| 13 | Low | No spec for the limit on decompressed bodies | Coverage added |
+| 14 | Low | README missed `HEDGEROW_CONTACT_URL`; an unrelated admin assertion in the diff | README fixed; the admin line predates the phase and is left to the owner |
+
+The agent ran each new spec against the old code; it failed there except for findings 10, 11
+(parser side) and 13, which closed coverage gaps rather than bugs *(verified: fix report)*.
+
+**Gate after the fixes** *(verified: coordinator runs, 2026-11-23)*: `bin/test-all` passed
+(291 + 291 examples, SQLite 1 min 27 s, PostgreSQL 1 min 30 s; Playwright 90 + 20);
+`bin/smoke-container` passed (10 s from cached layers).
+
+*(assessment)* Both high findings were real SSRF-boundary bugs that every delivered spec missed,
+and the cross-model review found them in nine minutes. Three ADRs disagreed with the code
+afterwards, two by the owner's decision (ADR-0008 cap, ADR-0011 buffering) and one by the agent's
+(ADR-0009, no `HTTP::Client`).
+
+**Resolved by the owner (2026-11-23):** all three ADRs were corrected to match the code, each with
+a dated correction note *(verified: ADR diffs in the Phase 1.2 commit)*.

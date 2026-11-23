@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>No site URL</title>
+    <item>
+      <title>Relative entry URL</title>
+      <link>posts/x</link>
+    </item>
+    <item>
+      <title>No entry URL</title>
+      <guid>x-2</guid>
+      <media:thumbnail url="pic.png"/>
+    </item>
+  </channel>
+</rss>

@@ -36,6 +36,7 @@ describe "Rate limits (ADR-0017)" do
       "sign_up_address" => {5, 10.minutes},
       "password_user" => {5, 15.minutes}, "password_address" => {5, 15.minutes},
       "delete_account_user" => {5, 15.minutes}, "delete_account_address" => {5, 15.minutes},
+      "image_user" => {600, 1.minute}, "image_address" => {600, 1.minute},
     })
     rules.all?(&.strategy.==(MartenThrottle::StrategyName::SlidingWindow)).should be_true
   end
@@ -90,6 +91,30 @@ describe "Rate limits (ADR-0017)" do
         Browser.new.sign_in_as(SpecAccounts.create_user("user#{i}@example.test")).post(path, data)
       end
     end
+  end
+
+  # A valid-looking proxy path with a wrong signature: 404 without an outbound request.
+  image = "/img/AAAAAAAAAAAAAAAAAAAAAA/#{Base64.urlsafe_encode("https://img.example/a.png", padding: false)}"
+
+  it "limits /img/ to 600 a minute per user, from any address" do
+    SpecAccounts.create_user("admin@example.test", admin: true)
+    browser = Browser.new.sign_in_as(SpecAccounts.create_user("user@example.test"))
+    601.times do |i|
+      browser.peer = "203.0.113.#{i % 3 + 1}"
+      response = browser.get(image)
+      throttled?(response).should eq(i == 600)
+      response.status.should eq 404 unless i == 600
+    end
+
+    other = Browser.new.sign_in_as(SpecAccounts.create_user("other@example.test"))
+    other.peer = "203.0.113.50"
+    throttled?(other.get(image)).should be_false
+  end
+
+  it "limits /img/ to 600 a minute per address, for any user" do
+    SpecAccounts.create_user("admin@example.test", admin: true)
+    readers = (1..3).map { |n| Browser.new.sign_in_as(SpecAccounts.create_user("user#{n}@example.test")) }
+    601.times { |i| throttled?(readers[i % 3].get(image)).should eq(i == 600) }
   end
 
   it "keeps the user's data when a request is refused" do

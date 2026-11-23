@@ -12,6 +12,8 @@ require "marten_auth"
 require "marten_throttle"
 require "sqlite3"
 require "pg"
+require "lexbor"
+require "sanitize"
 
 # Database dialect and core app settings/config (loaded before settings files).
 require "./db/dialect"

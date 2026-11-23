@@ -311,18 +311,33 @@ Gate: `bin/test-all`.
 - `spec/apps/reader/image_url_spec.cr`: `Reader::ImageURL.rewrite` turns every `img src` into a
   signed `/img/` URL at render time; stored HTML contains no `/img/` URL; a different secret key
   gives working URLs for the same stored HTML.
-- `spec/apps/reader/image_proxy_spec.cr`: signed-in plus valid signature streams the fixture image
+- `spec/apps/reader/image_proxy_spec.cr`: signed-in plus valid signature returns the fixture image
   with the headers from ADR-0011; bad signature, signed-out, non-image content type and an SSRF
   target each answer 404; the SVG response carries the sandbox CSP; the `/img/*` throttle.
 
-- [ ] `Fetching::SafeHTTP` (per-call options `deadline`, `https_only`, `allow_private`,
+Gate passed (2026-11-23, after the review fixes): `bin/test-all` — SQLite 291 examples (1 min 27 s), PostgreSQL 291 examples (1 min 29 s), Playwright 110 passed (90 SQLite + 20 PostgreSQL), 0 failed; `bin/smoke-container` — passed (3 min 39 s with the image build), image 99 MB, the static binary links libxml2 and lexbor on Alpine.
+
+Review fixes (2026-11-23): control characters and bad ports in URLs are `bad-url` and the request line is percent-encoded; local-use NAT64 (`64:ff9b:1::/48`) is always blocked; malformed redirect targets stay inside `SafeHTTP::Error`; the transport's own headers win over the caller's; a UTF-8 BOM survives `Result#text`; discovery tries all well-known paths; the guid fallback uses the resolved URL; `&#13;` no longer gets content refused; dimensions are read as HTML reads them; video, embed and object embeds from known hosts become links; specs now cover the fetch path for the allowlist, compressed bodies, pass 3 through `clean`, the default discovery deadline and every file under `src/`. Image streaming stays buffered (owner's decision).
+
+Notes for later phases:
+- `SafeHTTP.get` returns every HTTP status as a `Result` (final `url`, `redirects` with their statuses, `body`, `#text` decoded to UTF-8). Transport failures raise `SafeHTTP::Error` with `kind` one of `blocked`, `dns`, `connect`, `tls`, `timeout`, `too-large`, `redirects`, `bad-url`, `protocol`; Phase 1.3 can store it as `last_error`. It writes the request and reads the response itself rather than going through `HTTP::Client`'s request loop, whose retry swallowed errors raised while reading the body and tried to reconnect by name.
+- `FeedParser.parse(text, feed_url)` takes `Result#text` and `Result#url`. `content_html` and `summary` are raw HTML from the feed; Ingest runs `Sanitizer.clean(content_html, entry.base_url)` and stores `nil` when it raises `Sanitizer::Refused`. `published_at` is nil when the feed has no readable date and may lie in the future; the first-sight and future-date rules are Ingest's. Entries come newest first (undated count as newest), at most 200.
+- `Discovery.find` raises `Discovery::Error`; its `message` is already translated (`fetching.discovery.not_found` / `.timeout`), `key` names it. Input normalization (ADR-0027) is not in it.
+- Discovery caps the steps read from the page (`<link rel=alternate>`, `<a href>`) at 5 candidates each and tries all 7 well-known paths in order. This is the owner's reading (2026-11-23); ADR-0008 is corrected accordingly.
+- `Reader::ImageURL.rewrite(html)` is for the reader partial (1.4); thumbnails use `ImageURL.sign(entry.image_url)`. The proxy buffers the image (at most 10 MB) instead of streaming it; the owner kept this after the review (2026-11-23) until memory is a measured problem, and ADR-0011 is corrected accordingly (`ponytail:` comment in the handler). Every failure stays a 404 that way. `SecurityHeaders.apply` leaves a response's own `Content-Security-Policy` alone.
+- Fixture server routes so far: `/redirect/<code>?to=`, `/slow?ms=[&to=]`, `/big?bytes=`, `/gzip?bytes=`, `/echo[/…]` (request headers as JSON, the raw request target in `X-Request-Target`) and `?content_type=` on any file; `requests` lists the paths in arrival order. Phase 1.3 adds `/status`, `/etag`, `/retry-after`. No spec covers TLS (there is no TLS fixture server); a manual check against a public host verified the certificate name.
+- Spec seams, all reset in `spec_helper`: `SafeHTTP.resolver` (no DNS), `SafeHTTP.dialer` (see which checked address was dialed without reaching it), `SafeHTTP.allow_loopback_for_specs!` and `Sanitizer.after_pass2_for_specs!` (the last two raise outside the test environment).
+- `SafeHTTP` refuses control characters and bad ports as `bad-url`, percent-encodes spaces and non-ASCII in the request line, and keeps its own `Host`, `User-Agent`, `Accept-Encoding` and `Connection` over the caller's. `Result#text` keeps a UTF-8 BOM; `FeedParser` drops it. A guid without an id falls back to the resolved entry URL. The sanitizer turns a CR from `&#13;` (WordPress writes it) into LF, reads `width="1px"` as 1, and links video, embed and object embeds from known hosts like frames.
+- libxml2 is 2.9.13 on macOS and 2.13.9 in the Alpine build image, so sanitize's pass 1 can differ between them; a spec runs the corpus through the lexbor pass alone to show that pass holds by itself.
+
+- [x] `Fetching::SafeHTTP` (per-call options `deadline`, `https_only`, `allow_private`,
       `max_redirects`, `max_bytes`; `HEDGEROW_ALLOWED_PRIVATE_NETWORKS`; resolver hook;
       `allow_loopback_for_specs!`)
-- [ ] `Fetching::FeedParser` and its fixtures in `spec/fixtures/feeds/` (synthetic)
-- [ ] `Fetching::Discovery`
-- [ ] `Fetching::Sanitizer.clean` (three passes, ADR-0010) and `Fetching::Sanitizer.summary`; XSS
+- [x] `Fetching::FeedParser` and its fixtures in `spec/fixtures/feeds/` (synthetic)
+- [x] `Fetching::Discovery`
+- [x] `Fetching::Sanitizer.clean` (three passes, ADR-0010) and `Fetching::Sanitizer.summary`; XSS
       corpus
-- [ ] `Reader::ImageURL` (sign, verify, `rewrite` at render time; key from
+- [x] `Reader::ImageURL` (sign, verify, `rewrite` at render time; key from
       `HMAC-SHA256(secret, "hedgerow/image-proxy/v1")`) and `Reader::ImageProxyHandler` at
       `/img/<sig>/<b64>` (10 s deadline); throttle rule
 

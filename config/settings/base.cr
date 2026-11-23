@@ -66,6 +66,8 @@ Marten.configure do |config|
       rule "#{name}_user", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_user
       rule "#{name}_address", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_address
     end
+    rule "image_user", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_user
+    rule "image_address", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_address
   end
 
   lucide = config.lucide.as(MartenLucide::Settings)

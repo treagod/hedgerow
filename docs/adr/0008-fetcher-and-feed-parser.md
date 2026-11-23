@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-23 (Phase 1.2 review): the 5-candidate cap applies only to the steps that read
+the page; all seven well-known paths are tried (owner's decision).
+
 ## Context
 The spike (`docs/spike-readability.md`) tried `kritoke/fetcher.cr`. It builds and is maintained, but
 it refuses cross-host redirects (both FeedBurner feeds in the test failed), reports neither the
@@ -39,8 +42,9 @@ are passed on (ADR-0025).
 the URL itself; `<link rel="alternate">` with a feed type; `<a href>` that looks like a feed
 (`/feed`, `/rss`, `/atom`, `.xml`, `.rss`, `.atom`); the paths `/feed`, `/feed.xml`, `/rss`,
 `/rss.xml`, `/atom.xml`, `/index.xml`, `/feed.json`. A bare host without a DNS record is retried
-with `www.`. Discovery stops at the first step that confirms at least one feed; within that step at
-most 5 candidates are tried, and when several are confirmed the user chooses. The whole discovery,
+with `www.`. Discovery stops at the first step that confirms at least one feed; in the two steps that read
+the page (`<link>` and `<a href>`) at most 5 candidates are tried, the well-known paths are all
+tried in order, and when several are confirmed the user chooses. The whole discovery,
 every request included, shares one 10 s deadline (ADR-0009); when it runs out the user gets
 "No feed found in time".
 

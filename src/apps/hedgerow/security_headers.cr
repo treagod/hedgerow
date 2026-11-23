@@ -17,9 +17,12 @@ module Hedgerow
       response
     end
 
+    # A response that brings its own policy keeps it (the image proxy's sandbox, ADR-0011).
     def self.apply(request : Marten::HTTP::Request, response : Marten::HTTP::Response) : Nil
       headers = response.headers
-      headers["Content-Security-Policy"] = policy(request.content_security_policy_nonce)
+      unless headers.has_key?("Content-Security-Policy")
+        headers["Content-Security-Policy"] = policy(request.content_security_policy_nonce)
+      end
       headers["X-Content-Type-Options"] = "nosniff"
       headers["Referrer-Policy"] = "same-origin"
       headers["X-Frame-Options"] = "DENY"
