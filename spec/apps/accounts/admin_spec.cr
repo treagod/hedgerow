@@ -23,6 +23,43 @@ describe "Admin pages (ADR-0004)" do
     browser.get("/admin/invitations").status.should eq 200
   end
 
+  it "answers 404 for a record id beyond Int64 and keeps revoking idempotent" do
+    admin = SpecAccounts.create_user("admin@example.test", admin: true)
+    browser = Browser.new.sign_in_as(admin)
+    {Int64::MAX.to_u64 + 1, "#{UInt64::MAX}0"}.each do |beyond|
+      ["/admin/users/#{beyond}/admin", "/admin/users/#{beyond}/delete", "/admin/invitations/#{beyond}/revoke"].each do |path|
+        browser.post(path, {"admin" => "true"}).status.should eq 404
+      end
+    end
+    browser.post("/admin/users/#{Int64::MAX}/delete").status.should eq 404
+    browser.post("/admin/invitations/#{Int64::MAX}/revoke").headers["Location"].should eq "/admin/invitations"
+  end
+
+  it "pages through users and invitations, 50 at a time" do
+    admin = SpecAccounts.create_user("admin@example.test", admin: true)
+    50.times { |i| SpecAccounts.create_user("user#{i.to_s.rjust(2, '0')}@example.test") }
+    51.times { Accounts::Invitation.issue(admin) }
+    browser = Browser.new.sign_in_as(admin)
+
+    first = browser.get("/admin/users").content
+    first.should contain("user48@example.test")
+    first.should_not contain("user49@example.test")
+    first.should contain(%(href="?page=2" rel="next"))
+    first.should_not contain(%(rel="prev"))
+    first.should contain("Page 1 of 2")
+    second = browser.get("/admin/users?page=2").content
+    second.should contain("user49@example.test")
+    second.should_not contain("user48@example.test")
+    second.should contain(%(href="?page=1" rel="prev"))
+    browser.get("/admin/users?page=2", headers: {"Accept-Language" => "de"}).content.should contain("Seite 2 von 2")
+    {"0", "-1", "x", ""}.each { |bad|browser.get("/admin/users?page=#{bad}").content.should contain("Page 1 of 2") }
+    browser.get("/admin/users?page=99").content.should contain("Page 2 of 2")
+
+    browser.get("/admin/invitations").content.scan(%r{admin/invitations/\d+/revoke}).size.should eq 50
+    browser.get("/admin/invitations?page=2").content.scan(%r{admin/invitations/\d+/revoke}).size.should eq 1
+    browser.get("/admin/invitations?page=2").content.should contain(%(href="?page=1" rel="prev"))
+  end
+
   it "makes and unmakes admins, but never removes the last one" do
     admin = SpecAccounts.create_user("admin@example.test", admin: true)
     member = SpecAccounts.create_user("member@example.test")

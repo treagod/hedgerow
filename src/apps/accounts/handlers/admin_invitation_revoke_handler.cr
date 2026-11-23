@@ -3,7 +3,7 @@ module Accounts
     http_method_names :post
 
     def post
-      Invitation.filter(pk: params["id"].to_s.to_i64).delete
+      Invitation.filter(pk: params["id"]).delete
       redirect(reverse("admin_invitations"))
     end
   end

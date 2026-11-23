@@ -1,13 +1,22 @@
 module Accounts
-  class AdminUsersHandler < Marten::Handler
+  class AdminUsersHandler < Marten::Handlers::RecordList
     http_method_names :get
+    model User
+    ordering :email # unique, so a total order
+    page_size ADMIN_PAGE_SIZE
+    list_context_name :users
+    template_name "accounts/admin_users.html"
 
-    def get
-      render "accounts/admin_users.html", context: {
-        user:       Accounts.current_user(request),
-        users:      User.all.order(:email),
-        last_admin: request.query_params["error"]? == "last_admin",
-      }
+    before_render :add_page_context
+
+    # Marten's paginator sends page 0 to the last page; ours sends it to the first.
+    def paginate_queryset
+      Accounts.admin_page(queryset, request)
+    end
+
+    private def add_page_context : Nil
+      context[:user] = Accounts.current_user(request)
+      context[:last_admin] = request.query_params["error"]? == "last_admin"
     end
   end
 end

@@ -77,18 +77,55 @@ describe Hedgerow::Settings do
       end
     end
 
-    it "raises on SQLite older than 3.35 with a message naming the version" do
-      expect_raises(Exception, /3\.34\.1/) do
-        Hedgerow::DB::Dialect.check_sqlite_version!("3.34.1")
+    it "raises on SQLite older than 3.37 with a message naming the version" do
+      {"3.36.0", "3.35.5", "3.24.0"}.each do |old|
+        expect_raises(Exception, /#{Regex.escape(old)}/) do
+          Hedgerow::DB::Dialect.check_sqlite_version!(old)
+        end
       end
 
-      expect_raises(Exception, /3\.24\.0/) do
-        Hedgerow::DB::Dialect.check_sqlite_version!("3.24.0")
-      end
-
-      Hedgerow::DB::Dialect.check_sqlite_version!("3.35.0")
+      Hedgerow::DB::Dialect.check_sqlite_version!("3.37.0")
       Hedgerow::DB::Dialect.check_sqlite_version!("3.46.1")
       Hedgerow::DB::Dialect.check_sqlite_version!("4.0.0")
+    end
+  end
+
+  describe "test database reset" do
+    it "refuses an ordinary SQLite database in specs and in bin/e2e-server, keeping its rows" do
+      Dir.mkdir_p("tmp")
+      path = "tmp/spec_ordinary_#{Random::Secure.hex(6)}.db"
+      url = "sqlite://./#{path}"
+      begin
+        DB.open("sqlite3://./#{path}") do |db|
+          db.exec("CREATE TABLE sentinel (note TEXT)")
+          db.exec("INSERT INTO sentinel (note) VALUES ('keep me')")
+        end
+
+        # Configured inside the test environment, like config/settings/test.cr with an inherited URL.
+        config = Marten::Conf::GlobalSettings::Database.new("ordinary")
+        config.with_target_env(Marten::Conf::Env::TEST) { Hedgerow::DB::Dialect.configure_database(config, url) }
+        conn = Marten::DB::Connection::SQLite.new(config)
+        conn.test_database?.should be_true
+        expect_raises(Exception, /Refusing to reset '.*#{Regex.escape(File.basename(path))}'/) do
+          Hedgerow::DB::Dialect.reset_test_database!(conn)
+        end
+
+        error = IO::Memory.new
+        status = Process.run("bin/e2e-server", env: {"E2E_DATABASE_URL" => url}, output: Process::Redirect::Close, error: error)
+        status.success?.should be_false
+        error.to_s.should contain("Refusing to reset database './#{path}'")
+
+        DB.open("sqlite3://./#{path}") do |db|
+          db.scalar("SELECT note FROM sentinel").should eq "keep me"
+        end
+      ensure
+        ["", "-wal", "-shm"].each { |suffix| File.delete?(path + suffix) }
+      end
+    end
+
+    it "accepts only test database names" do
+      %w(test e2e hedgerow_test hedgerow_e2e).each { |name| Hedgerow::DB::Dialect::TEST_DATABASE_NAME.matches?(name).should be_true }
+      %w(hedgerow latest test_copy hedgerow-test).each { |name| Hedgerow::DB::Dialect::TEST_DATABASE_NAME.matches?(name).should be_false }
     end
   end
 
@@ -190,6 +227,10 @@ describe Hedgerow::Settings do
       custom.max_subscriptions.should eq 500
       custom.default_time_zone.should eq "Europe/Berlin"
       custom.contact_url.should eq "https://example.test/contact"
+
+      expect_raises(Marten::Conf::Errors::InvalidConfiguration, /HEDGEROW_DEFAULT_TIME_ZONE.*Europe\/Berln/) do
+        Hedgerow::Settings.load_from_env(Hedgerow::Settings.new, {"HEDGEROW_DEFAULT_TIME_ZONE" => "Europe/Berln"})
+      end
 
       Hedgerow::Settings.normalize_assets_url(nil).should eq "/assets/"
       Hedgerow::Settings.normalize_assets_url("https://cdn.example.test/static").should eq "https://cdn.example.test/static/"

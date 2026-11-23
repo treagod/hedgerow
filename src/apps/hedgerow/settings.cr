@@ -67,6 +67,11 @@ module Hedgerow
       settings.keep_unread_days = parse_positive_int(env["HEDGEROW_KEEP_UNREAD_DAYS"]?, default: 180)
       settings.max_subscriptions = parse_positive_int(env["HEDGEROW_MAX_SUBSCRIPTIONS"]?, default: 1000)
       settings.default_time_zone = env["HEDGEROW_DEFAULT_TIME_ZONE"]?.try(&.strip).presence || "UTC"
+      unless Accounts::TimeZones.valid?(settings.default_time_zone)
+        raise Marten::Conf::Errors::InvalidConfiguration.new(
+          "HEDGEROW_DEFAULT_TIME_ZONE is not an IANA time zone: #{settings.default_time_zone}"
+        )
+      end
       settings.contact_url = env["HEDGEROW_CONTACT_URL"]?.try(&.strip).presence
     end
 

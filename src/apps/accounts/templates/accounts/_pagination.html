@@ -1,0 +1,7 @@
+{% if page.pages_count > 1 %}
+<nav class="app-pagination" aria-label="{% translate 'accounts.admin.pagination.label' %}">
+  {% if page.previous_page? %}<a class="button button-secondary" href="?page={{ page.previous_page_number }}" rel="prev">{% translate "accounts.admin.pagination.previous" %}</a>{% endif %}
+  <span>{% translate "accounts.admin.pagination.position" number: page.number, pages: page.pages_count %}</span>
+  {% if page.next_page? %}<a class="button button-secondary" href="?page={{ page.next_page_number }}" rel="next">{% translate "accounts.admin.pagination.next" %}</a>{% endif %}
+</nav>
+{% endif %}

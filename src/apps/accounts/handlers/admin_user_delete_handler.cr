@@ -4,7 +4,7 @@ module Accounts
     http_method_names :post
 
     def post
-      target = User.get(pk: params["id"].to_s.to_i64)
+      target = User.get(pk: params["id"])
       if target.nil? || target.pk == Accounts.current_user(request).try(&.pk)
         raise Marten::HTTP::Errors::NotFound.new("Not found")
       end

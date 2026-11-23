@@ -85,7 +85,7 @@ Gate: `bin/test-all` and `bin/smoke-container` pass.
 - `spec/hedgerow/settings_spec.cr`: `DATABASE_URL` with and without `DATABASE_PASSWORD`; SQLite
   options from the query string; production boot without `HEDGEROW_SECRET_KEY` or
   `HEDGEROW_ALLOWED_HOSTS` raises with a message naming the variable; a new SQLite database has
-  `PRAGMA auto_vacuum` = incremental (ADR-0025); boot on SQLite older than 3.35 raises with a
+  `PRAGMA auto_vacuum` = incremental (ADR-0025); boot on SQLite older than 3.37 raises with a
   message naming the version (ADR-0005).
 - `spec/hedgerow/i18n_spec.cr`: `en.yml` and `de.yml` have the same keys (framework keys in
   `de.yml` exempt, but they must exist in the framework's English catalogue, ADR-0014); no template in
@@ -118,7 +118,7 @@ Notes for later phases:
 - [x] Root `compose.yml` (development only, ADR-0024): PostgreSQL 18 on port 5434 with databases
       `hedgerow`, `hedgerow_test`, `hedgerow_e2e`
 - [x] `src/db/dialect.cr` sets `auto_vacuum = INCREMENTAL` on a new SQLite database before the first
-      migration (ADR-0025); boot check for SQLite ≥ 3.35 (ADR-0005)
+      migration (ADR-0025); boot check for SQLite ≥ 3.37 (ADR-0005)
 - [x] `/health` handler and route
 - [x] Assets: design system CSS copied to `src/assets/css/` with cascade layers and the `app-` prefix
       (ADR-0002), empty `reader.css`; illustrations copied; fonts in `src/assets/fonts/` with

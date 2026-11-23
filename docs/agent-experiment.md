@@ -17,6 +17,8 @@ happened.
 | Reviewer, Phase 1.0 | Claude Code, `claude-opus-5-5` | Re-ran the gate, fixed defects, kept this log |
 | Implementation agent, Phase 1.1 | Claude Code, `claude-opus-5-5`, session `b006b9f4` | Phase prompt and three Opus subagents |
 | Reviewer, Phase 1.1 | Codex, `gpt-6.2-sol`, effort high | Re-ran the gate, reviewed the request paths, fixed defects and strengthened specs |
+| Architectural review after Phase 1.1 | Codex, `gpt-6.2-astra`, effort high, sessions `01a1f946` and `01a1ff44` | Read-only review of `main` at `5dbf107` as a Marten/Crystal maintainer; follow-up on `require`s and `collectartifacts` |
+| Fixes from that review | Claude Code, `claude-opus-5-5`, session `520f23f7` | Fixed the findings, re-ran the gate |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -28,6 +30,7 @@ happened.
 | 2 ADRs, architecture, plan | `claude-fable-5-2`, then `claude-opus-5-5` from 07:36 UTC, 2026-11-13 | to 2026-11-13 | (in session total) | 1 (new requirement) | ADR-0001–0022, `ARCHITECTURE.md`, `PLAN.md`, `AGENTS.md`, spike summary, design system v0.2 |
 | Phase 1.0 Skeleton | Gemini 4 Neon (`agy`) | 13:52–16:49 CET, 2026-11-19 (first file 15:30, all files by about 15:58) | 50,394 main session + 22,356 `DeepInvestigator` + 17,600 `DeepCoder` | 4 | Gate passed as delivered; the review fixed 4 defects and corrected ADR-0002 |
 | Phase 1.1 Accounts and web security | Claude Code, `claude-opus-5-5` | 06:37:58–08:07:57 CET, 2026-11-20 | 278,578 main session + 70,366 across three subagents | 3 from the phase prompt onward | Delivered Crystal specs and smoke passed. Review found defects in logging, sessions, invitation claims and admin changes. |
+| Architectural review (Phases 1.0–1.1) | Codex `gpt-6.2-astra` (review), Claude Code `claude-opus-5-5` (fixes) | review session open 15:05–21:15 CET, 2026-11-20 (wall clock, not working time); follow-up 19:02–19:05 and fixes 19:06–19:34 CET, 2026-11-21 | review 7,051 + follow-up 2,385; fixes 62,633 | review 1, follow-up 2, fixes 1 | 7 findings (1 high, 4 medium, 2 low), all fixed; gate passed; one commit, "Fix findings from architectural review of Phases 1.0-1.1" |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -256,3 +259,93 @@ transaction and that every new table referencing a user declares it *(verified: 
 Phase 1.1 commit)*. The owner's own `bin/test-all` run after the review passed: 107 + 107
 examples, Playwright 90 + 20, 3 min 35 s *(verified: run log)*.
 
+
+## Architectural review after Phase 1.1 (GPT 6.2 Astra, fixes by Claude Opus 5.5)
+
+**Setup.** The owner asked Codex (`gpt-6.2-astra`, effort high) for a read-only architectural
+review of `main` at `5dbf107` "as an experienced Marten Framework and Crystal maintainer". The
+reviewer checked the public Marten documentation, the 0.7 guides in `lib/marten` and the installed
+source, noting that the pin carries work documented for 0.8, so the installed source decided API
+questions *(verified: Codex transcript `01a1f946`)*. A second short Codex session asked whether
+shard `require`s belong in `project.cr` and whether `collectartifacts` would simplify the
+`Containerfile` *(verified: Codex transcript `01a1ff44`)*. The owner pasted the report into a
+Claude Code session, which fixed every finding *(verified: Claude Code transcript `520f23f7`)*.
+
+**Timeline and tokens** *(verified: transcripts)*. The review session was open from 15:05 to
+21:15 CET on 2026-11-20; that is wall clock, how long it actually worked is not recorded. Output
+7,051 tokens (647 of them reasoning) on 1.13 M input tokens, 92 % of them cached. The follow-up
+ran 19:02–19:05 CET on 2026-11-21 (2,385 output tokens). The fixes ran 19:06–19:34 CET on
+2026-11-21: 62,633 output tokens in 64 responses, one owner message.
+
+**Findings and fixes**
+
+| # | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | High | The SQLite spec reset and `bin/e2e-server` trusted `conn.test_database?` / the given path, so a development `DATABASE_URL` or a wrong `E2E_DATABASE_URL` could be wiped | `Hedgerow::DB::Dialect::TEST_DATABASE_NAME` (`test`, `e2e`, `*_test`, `*_e2e`) checked on the database actually opened; `bin/e2e-server` applies the same rule before building or deleting |
+| 2 | Medium | The boot check accepted SQLite 3.35; Marten 0.7 requires 3.37 | Check, boundary spec, ADR-0005 and PLAN raised to 3.37 (owner's decision) |
+| 3 | Medium | An invalid `HEDGEROW_DEFAULT_TIME_ZONE` let the server start and then broke every sign-up | Validated at boot with `Accounts::TimeZones.valid?`, raising `InvalidConfiguration` |
+| 4 | Medium | Two concurrent sign-ups with one e-mail: the loser got a 500 | `Accounts::Queries.insert_user` with `ON CONFLICT (email) DO NOTHING` (ADR-0005 rule 6); the loser gets the "e-mail taken" form error, its invitation stays unused |
+| 5 | Medium | Self-deletion could run after a concurrent password reset, on the old password | `DeleteUser.call` takes the verified hash and conditions a row write on it inside the transaction |
+| 6 | Low | Admin routes' `<id:int>` is `UInt64`; values above `Int64::MAX` raised in `to_s.to_i64` | `Accounts.record_id` returns 404 for them |
+| 7 | Low | Admin user and invitation lists loaded the whole table | Marten paginator, 50 per page, stable order, shared `_pagination.html` |
+
+From the follow-up: the `Containerfile` copies templates and locales through `collectartifacts`
+instead of one `COPY` per app and Marten's locale directory; `src/cli.cr` no longer requires
+`marten/cli` a second time *(verified: the commit "Fix findings from architectural review of Phases 1.0-1.1")*.
+
+**Gate** *(verified: reviewer runs, 2026-11-21)*: `bin/test-all` passed in 4 min 4 s (113 + 113
+Crystal examples, Playwright 90 + 20); `bin/smoke-container` passed in 3 min 20 s with the new
+image.
+
+*(assessment)* The audit found what two phase reviews had missed, because it read across phases
+and against the framework's own contract: the test-database guard came from Phase 1.0, the
+SQLite minimum from the ADRs themselves. Every finding was concrete, cited the code and Marten's
+source, and held up; none had to be dropped. Worth repeating at the end of each stage.
+
+### Second pass (GPT 6.2 Astra, fixes by Claude Opus 5.5)
+
+**Why.** The owner was not convinced by the first round's fixes: `Accounts.record_id` wrapped a
+lookup Marten seemed to handle, and Marten's generic handlers were hardly used. The owner resumed the
+Astra session `01a1f946` on 2026-11-22 (19:50–19:58 CET, three owner messages, about 6,700
+output tokens) and asked for findings to hand to the implementing agent *(verified: Codex
+transcript)*. Claude Code (`claude-opus-5-5`, session `3f758fa2`) applied them on 2026-11-23,
+07:38–07:49 CET, 16,358 output tokens in 29 responses, one owner message *(verified: transcript)*.
+
+| # | Finding (all Low) | Fix |
+| --- | --- | --- |
+| 1 | `AdminUsersHandler` re-implemented a paginated list | `Marten::Handlers::RecordList`; `paginate_queryset` reuses `Accounts.admin_page` so page 0 and negative pages stay page 1 |
+| 2 | `SignInHandler` re-implemented the schema lifecycle | `Marten::Handlers::Schema`; credential check and session rotation in `process_valid_schema`, GET/POST only (spec: PUT gets 405), same message and dummy bcrypt work |
+| 3 | Above `UInt64::MAX`, `<id:int>` failed in route resolution with a 500, before the handler guard ran | Deviation from the finding: instead of keeping the guard *and* adding a route fix, a `<id:pk>` route parameter (`Hedgerow::RecordIdParameter`) parses Int64 and answers 404 for anything larger; `Accounts.record_id` deleted, handlers use `params["id"].as(Int64)`. Spec covers `Int64::MAX + 1` and a value above `UInt64::MAX` through the full request path |
+
+Astra kept sign-up, account deletion and the settings forms as plain handlers on purpose: a generic
+handler would not remove their own logic *(verified: review text)*.
+
+**Gate** *(verified: reviewer run, 2026-11-23)*: `bin/test-all` passed in 3 min 40 s (114 + 114
+Crystal examples, Playwright 90 + 20). The `Containerfile` did not change; smoke not re-run.
+
+*(assessment)* The first round's audit found real bugs but fixed one of them in the handler instead
+of at the routing boundary, and it missed the second boundary. The owner's doubt, not an agent,
+started the second pass. Asking "is this idiomatic for the framework?" is a separate review
+question from "is this correct?" and is worth asking explicitly.
+
+### Third pass (owner's review, GPT 6.2 Astra, fixes by Claude Opus 5.5)
+
+On 2026-11-23 the owner reviewed the result personally. Asked in the Astra session `01a1ff44`
+(07:54–07:55 CET, about 700 output tokens) whether `collectartifacts` could replace the
+`Containerfile`'s separate `COPY` of the Stimulus controllers, Astra said yes, through Marten's
+`artifact_dirs` hook, and that its first answer had missed it *(verified: Codex transcript)*.
+The owner handed that to Claude Code (`claude-opus-5-5`, session `3f758fa2`, 07:56–08:06 CET,
+11,305 output tokens) and, while rejecting its first plan, added a finding of their own: the
+`.as(Int64)` casts in the three admin handlers are unnecessary *(verified: transcript)*.
+
+- `Hedgerow::App#artifact_dirs` adds `src/assets/js/controllers` to Marten's defaults; the
+  controller `COPY` is gone. `bin/smoke-container` now fails if the directory is missing in the
+  container, since the importmap would silently pin no controllers and `/health` would still pass.
+- The admin handlers pass `params["id"]` straight to the query; `<id:pk>` already makes it Int64.
+
+**Gate** *(verified: reviewer runs, 2026-11-23)*: `bin/test-all` passed (114 + 114, Playwright
+90 + 20, 4 min 40 s); `bin/smoke-container` passed with the controllers check.
+
+*(assessment)* Both points came from the owner reading the code, not from an agent: the
+Containerfile line was a leftover the first round should have removed, and the casts were noise
+the second round introduced. A human pass over agent-reviewed code still found something.

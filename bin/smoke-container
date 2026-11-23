@@ -62,6 +62,13 @@ if [[ "$uid" == "0" ]]; then
 fi
 echo "    container uid: $uid (non-root)"
 
+echo "==> Checking the Stimulus controllers directory..."
+if ! podman exec "$CONTAINER" test -d /app/src/assets/js/controllers; then
+  echo "ERROR: Stimulus controllers directory missing (importmap would pin nothing)" >&2
+  exit 1
+fi
+echo "    /app/src/assets/js/controllers present"
+
 echo "==> Fetching /sign-in and every asset it loads..."
 base="http://127.0.0.1:${PORT}"
 expect() { # <path> <content-type prefix>: 200 with that content type, or fail

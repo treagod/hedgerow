@@ -83,6 +83,25 @@ describe "Registration (ADR-0004)" do
       end
     end
 
+    it "turns a concurrent sign-up for the same address into nil, not a database error" do
+      SpecAccounts.create_user("taken@example.test")
+      committed = Accounts::User.transaction do
+        taken = Accounts::User.new(email: " Taken@Example.test", password: SpecAccounts.password_hash)
+        Accounts::Queries.insert_user(taken).should be_nil
+        # The conflict did not abort the transaction (PostgreSQL): the next write still works.
+        user = Accounts::Queries.insert_user(Accounts::User.new(email: "New@Example.test ", password: SpecAccounts.password_hash)).not_nil!
+        user.email.should eq "new@example.test"
+        user.time_zone.should eq "UTC"
+        user.theme.should eq "system"
+        user.admin?.should be_false
+        user.created_at.not_nil!.should be_close(Time.utc, 1.minute)
+        user.check_password(SpecAccounts::PASSWORD).should be_true
+      end
+      committed.should be_true
+      Accounts::User.filter(email: "taken@example.test").count.should eq 1
+      Accounts::User.filter(email: "new@example.test").count.should eq 1
+    end
+
     it "closes sign-up in closed mode and in an unknown mode" do
       SpecAccounts.create_user("admin@example.test", admin: true)
       %w(closed bogus).each do |mode|

@@ -19,7 +19,8 @@ module Accounts
 
     private def render_page(link : String?)
       zone = Time::Location.load(admin.time_zone!)
-      rows = Invitation.all.order("-created_at").map do |invitation|
+      page = Accounts.admin_page(Invitation.all.order("-created_at", "-id"), request)
+      rows = page.map do |invitation|
         {
           "id"      => invitation.pk,
           "created" => I18n.l(invitation.created_at!.in(zone), format: :long),
@@ -27,7 +28,7 @@ module Accounts
           "status"  => invitation.status,
         }
       end
-      render "accounts/admin_invitations.html", context: {invitations: rows, any_invitations: !rows.empty?, link: link}
+      render "accounts/admin_invitations.html", context: {invitations: rows, any_invitations: !rows.empty?, page: page, link: link}
     end
   end
 end

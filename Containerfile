@@ -27,7 +27,11 @@ RUN MARTEN_ENV=production \
     MARTEN_ENV=production \
     HEDGEROW_SECRET_KEY=build-only \
     HEDGEROW_ALLOWED_HOSTS=build.example \
-    /app/bin/manage collectassets --fingerprint --no-input
+    /app/bin/manage collectassets --fingerprint --no-input && \
+    MARTEN_ENV=production \
+    HEDGEROW_SECRET_KEY=build-only \
+    HEDGEROW_ALLOWED_HOSTS=build.example \
+    /app/bin/manage collectartifacts --no-input --dest-path /app/artifacts
 
 # Rewrite relative url("../...") references in collected stylesheets to fingerprinted manifest URLs
 # so @font-face (and any future CSS assets) match <link rel="preload"> with zero 404s or duplicate downloads.
@@ -77,12 +81,11 @@ RUN apk add --no-cache ca-certificates tzdata && \
 COPY --from=build /app/bin /app/bin
 COPY --from=build /app/assets /app/assets
 COPY --from=build /app/cache/marten-lucide /app/cache/marten-lucide
+# Templates and locales of every app and of Marten, plus the Stimulus controllers the importmap's
+# pin_all_from reads (Hedgerow::App#artifact_dirs), at their build paths under /app: the build and
+# runtime stages share WORKDIR /app, so Marten finds them without setting root_path.
+COPY --from=build /app/artifacts/ /app/
 COPY --from=build /app/src/manifest.json /app/src/manifest.json
-COPY --from=build /app/src/templates /app/src/templates
-COPY --from=build /app/src/apps/accounts/templates /app/src/apps/accounts/templates
-COPY --from=build /app/src/locales /app/src/locales
-COPY --from=build /app/src/assets/js/controllers /app/src/assets/js/controllers
-COPY --from=build /app/lib/marten/src/marten/locales /app/lib/marten/src/marten/locales
 COPY --from=build /app/LICENSE /app/THIRD_PARTY_NOTICES.md /app/
 
 VOLUME ["/app/data"]

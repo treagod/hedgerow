@@ -1,5 +1,4 @@
 require "./project"
-require "marten/cli"
 
 Marten.setup
 Hedgerow::Settings.log_insecure_http_warning

@@ -2,6 +2,14 @@ module Accounts
   THEMES       = %w(system light dark)
   LOCALES      = %w(en de)
   THEME_COOKIE = "hedgerow_theme"
+  ADMIN_PAGE_SIZE = 50
+
+  # The `?page=` page of an admin list; *records* must have a total order. A missing or unparsable
+  # number is page 1, one past the end is the last page.
+  def self.admin_page(records : Marten::DB::Query::Set(M), request : Marten::HTTP::Request) forall M
+    number = request.query_params["page"]?.try(&.to_i?) || 1
+    records.paginator(ADMIN_PAGE_SIZE).page(Math.max(number, 1))
+  end
 
   def self.current_user(request : Marten::HTTP::Request) : User?
     request.user.as?(User)

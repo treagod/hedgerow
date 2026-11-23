@@ -4,7 +4,7 @@ module Accounts
     http_method_names :post
 
     def post
-      target = User.get(pk: params["id"].to_s.to_i64) || raise Marten::HTTP::Errors::NotFound.new("Not found")
+      target = User.get(pk: params["id"]) || raise Marten::HTTP::Errors::NotFound.new("Not found")
       value = request.data["admin"]?
       unless value == "true" || value == "false"
         return respond(I18n.t("accounts.admin.users.invalid_role"), content_type: "text/plain", status: 422)

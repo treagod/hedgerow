@@ -6,7 +6,7 @@ module Hedgerow
   module DB
     module Dialect
       MIN_SQLITE_MAJOR =  3
-      MIN_SQLITE_MINOR = 35
+      MIN_SQLITE_MINOR = 37
 
       # Configures a Marten database settings object from `DATABASE_URL` and optional
       # `DATABASE_PASSWORD`. Resets connection fields first because Marten's `db.from_url`
@@ -29,7 +29,7 @@ module Hedgerow
         end
       end
 
-      # Ensures SQLite meets the minimum version required by ADR-0005 (3.35+).
+      # Ensures SQLite meets the minimum version required by ADR-0005 (3.37+, Marten 0.7's minimum).
       def self.check_sqlite_version!(version_str : String) : Nil
         parts = version_str.strip.split(".")
         major = parts[0]?.try(&.to_i?)
@@ -43,7 +43,7 @@ module Hedgerow
       end
 
       # Prepares the database before the first migration runs:
-      # - SQLite: checks version >= 3.35 (ADR-0005) and sets `auto_vacuum = INCREMENTAL`
+      # - SQLite: checks version >= 3.37 (ADR-0005) and sets `auto_vacuum = INCREMENTAL`
       #   on a brand-new database with no tables yet (ADR-0025).
       # - PostgreSQL: no-op.
       def self.prepare_database!(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Nil
@@ -65,23 +65,26 @@ module Hedgerow
         end
       end
 
-      # Resets a test database cleanly before running migrations in specs.
+      # Test databases are named `test`, `e2e`, `*_test` or `*_e2e` (SQLite: the file name without
+      # `.db`). bin/e2e-server applies the same rule.
+      TEST_DATABASE_NAME = /(\A|_)(test|e2e)\z/
+
+      # Resets a test database cleanly before running migrations in specs. Checks the database the
+      # connection actually opened: a test configuration can still carry a development DATABASE_URL.
       def self.reset_test_database!(conn : Marten::DB::Connection::Base) : Nil
         raise "Refusing to reset non-test database '#{conn.alias}'" unless conn.test_database?
 
         case conn
         when Marten::DB::Connection::PostgreSQL
           conn.open do |connection|
-            name = connection.scalar("SELECT current_database()").as(String)
-            unless name.ends_with?("_test") || name.ends_with?("_e2e")
-              raise "Refusing to reset '#{name}': test database names must end in _test or _e2e"
-            end
-
+            check_test_database_name!(connection.scalar("SELECT current_database()").as(String))
             connection.exec("DROP SCHEMA public CASCADE")
             connection.exec("CREATE SCHEMA public")
           end
         when Marten::DB::Connection::SQLite
           conn.open do |connection|
+            file = connection.scalar("SELECT file FROM pragma_database_list WHERE name = 'main'").as(String)
+            check_test_database_name!(File.basename(file, ".db"), file)
             tables = [] of String
             connection.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") do |rs|
               rs.each { tables << rs.read(String) }
@@ -96,6 +99,12 @@ module Hedgerow
             end
           end
         end
+      end
+
+      private def self.check_test_database_name!(name : String, shown : String = name) : Nil
+        return if TEST_DATABASE_NAME.matches?(name)
+
+        raise "Refusing to reset '#{shown}': test database names are test, e2e, *_test or *_e2e"
       end
     end
   end

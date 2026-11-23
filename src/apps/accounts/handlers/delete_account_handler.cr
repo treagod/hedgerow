@@ -9,10 +9,13 @@ module Accounts
       schema = DeleteAccountSchema.new(request.data)
       return render_page(422, delete_schema: schema) if user.last_admin? # the page explains why
 
-      if schema.valid? && !user.check_password(schema.password!)
-        schema.errors.add(:password, I18n.t("accounts.settings.delete.wrong_password"))
+      return render_page(422, delete_schema: schema) unless schema.valid?
+
+      # DeleteUser re-checks the hash in its transaction: a password reset after this check wins.
+      unless user.check_password(schema.password!) && DeleteUser.call(user, user.password)
+        schema.errors.add(:password, I18n.t("accounts.settings.delete.wrong_password")) unless user.last_admin?
+        return render_page(422, delete_schema: schema)
       end
-      return render_page(422, delete_schema: schema) unless schema.errors.empty? && DeleteUser.call(user)
 
       MartenAuth.sign_out(request)
       response = redirect(reverse("sign_in"))

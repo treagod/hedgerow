@@ -1,6 +1,5 @@
 require "./project"
 
-require "marten/cli"
 require "marten_stimulus/cli"
 require "marten_lucide/cli"
 

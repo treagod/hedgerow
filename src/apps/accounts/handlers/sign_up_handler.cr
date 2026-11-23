@@ -21,13 +21,18 @@ module Accounts
 
       user = User.new(email: schema.email!, admin: false)
       user.set_password(schema.password!)
+      inserted = nil
       created = User.transaction do
-        user.save!
-        raise Marten::DB::Errors::Rollback.new("invitation used") if invitation && !invitation.use!(user)
+        inserted = Queries.insert_user(user)
+        raise Marten::DB::Errors::Rollback.new("invitation used") if inserted && invitation && !invitation.use!(inserted)
+      end
+      unless new_user = inserted # a concurrent sign-up took the address after the schema checked it
+        schema.errors.add(:email, I18n.t("accounts.sign_up.email_taken"))
+        return render_page(schema, nil, 422)
       end
       return render_page(schema, "invite_invalid", 403) unless created
 
-      Accounts.sign_in(request, user)
+      Accounts.sign_in(request, new_user)
       redirect(reverse("settings")) # Phase 1.4: the reading view
     end
 

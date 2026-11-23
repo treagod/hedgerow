@@ -98,6 +98,11 @@ de:
     admin:
       nav_label: "Verwaltung"
       last_admin: "Der letzte Admin kann die Rolle nicht verlieren und nicht gelöscht werden."
+      pagination:
+        label: "Seiten"
+        previous: "Vorherige Seite"
+        next: "Nächste Seite"
+        position: "Seite %{number} von %{pages}"
       users:
         title: "Benutzer"
         heading: "Benutzer"

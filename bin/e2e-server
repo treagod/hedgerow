@@ -8,6 +8,33 @@ mkdir -p bin tmp
 
 DB_URL="${E2E_DATABASE_URL:-sqlite://./tmp/e2e.db?journal_mode=wal&busy_timeout=5000&foreign_keys=true}"
 
+case "$DB_URL" in
+  sqlite://*|sqlite3://*)
+    db_path="${DB_URL#sqlite://}"
+    db_path="${db_path#sqlite3://}"
+    db_path="${db_path%%\?*}"
+    # Same rule as Hedgerow::DB::Dialect::TEST_DATABASE_NAME, on the file name without .db.
+    if [[ ! "$(basename "$db_path" .db)" =~ (^|_)(test|e2e)$ ]]; then
+      echo "Refusing to reset database '$db_path': expected test.db, e2e.db, *_test.db or *_e2e.db" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$db_path")"
+    rm -f "$db_path" "${db_path}-wal" "${db_path}-shm"
+    ;;
+  postgres://*|postgresql://*)
+    db_name="$(PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -Atc "SELECT current_database()")"
+    if [[ ! "$db_name" =~ (^|_)(test|e2e)$ ]]; then
+      echo "Refusing to reset database '$db_name': expected test, e2e, *_test or *_e2e" >&2
+      exit 1
+    fi
+    PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+    ;;
+  *)
+    echo "Unsupported E2E_DATABASE_URL: $DB_URL" >&2
+    exit 1
+    ;;
+esac
+
 needs_rebuild() {
   local bin="$1"
   [[ ! -x "$bin" ]] && return 0
@@ -22,30 +49,6 @@ fi
 if needs_rebuild tmp/e2e-server; then
   crystal build --release src/server.cr -o tmp/e2e-server
 fi
-
-case "$DB_URL" in
-  sqlite://*|sqlite3://*)
-    db_path="${DB_URL#sqlite://}"
-    db_path="${db_path#sqlite3://}"
-    db_path="${db_path%%\?*}"
-    if [[ -n "$db_path" && "$db_path" != ":memory:" ]]; then
-      mkdir -p "$(dirname "$db_path")"
-      rm -f "$db_path" "${db_path}-wal" "${db_path}-shm"
-    fi
-    ;;
-  postgres://*|postgresql://*)
-    db_name="$(PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -Atc "SELECT current_database()")"
-    if [[ "$db_name" != *_e2e && "$db_name" != *_test ]]; then
-      echo "Refusing to reset database '$db_name': expected *_e2e or *_test" >&2
-      exit 1
-    fi
-    PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-    ;;
-  *)
-    echo "Unsupported E2E_DATABASE_URL: $DB_URL" >&2
-    exit 1
-    ;;
-esac
 
 MARTEN_ENV=test DATABASE_URL="$DB_URL" ./bin/manage migrate
 # The admin e2e/global-setup.ts signs in as; the password is synthetic (e2e/support/users.ts).

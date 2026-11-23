@@ -10,4 +10,8 @@ describe Accounts::SignInHandler do
     scripts.should contain %(<script type="module" src="/assets/js/application.js">)
     html.should_not match(/https?:\/\//)
   end
+
+  it "answers PUT with 405, which the generic schema handler would otherwise accept" do
+    Marten::Spec.client.put("/sign-in").status.should eq 405
+  end
 end

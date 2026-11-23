@@ -40,6 +40,18 @@ describe "Account deletion (ADR-0029)" do
     Accounts::User.filter(pk: invited.pk).exists?.should be_true
   end
 
+  it "keeps the account when the password was reset after it was checked" do
+    SpecAccounts.create_user("admin@example.test", admin: true)
+    user = SpecAccounts.create_user("user@example.test")
+    checked_hash = user.password.not_nil!
+    Accounts::User.get!(pk: user.pk).replace_password("a brand new passphrase").should be_true
+
+    Accounts::DeleteUser.call(user, checked_hash).should be_false
+    Accounts::User.filter(pk: user.pk).exists?.should be_true
+    Accounts::DeleteUser.call(user, user.reload.password).should be_true
+    Accounts::User.filter(pk: user.pk).exists?.should be_false
+  end
+
   it "refuses the last admin and says why" do
     admin = SpecAccounts.create_user("admin@example.test", admin: true)
     browser = Browser.new.sign_in_as(admin)

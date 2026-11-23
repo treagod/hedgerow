@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-21 (architectural review, at the owner's request): the boot check requires
+SQLite 3.37, the minimum Marten 0.7 supports, instead of 3.35.
+
 ## Context
 A self-hoster should get a working reader from one container and one volume (SQLite). A shared or
 larger instance should be able to use PostgreSQL. Both must stay working, so both run in the test
@@ -25,7 +28,7 @@ suite.
      count (ADR-0007), which behaves the same on both.
   6. **Unique races** are resolved with `INSERT … ON CONFLICT (<unique columns>) DO NOTHING` in a
      `queries.cr`, followed by a select when the row count is 0. The syntax is the same on both
-     (SQLite 3.24 and later; the server checks for at least 3.35 at boot). `DO UPDATE` is not used.
+     (SQLite 3.24 and later; the server checks for at least 3.37, Marten 0.7's minimum, at boot). `DO UPDATE` is not used.
      Code never catches a database error inside a transaction and carries on: on PostgreSQL the
      error has already aborted the transaction.
   7. **No network IO inside a transaction.** Crystal runs one thread; if a fiber waits for the
