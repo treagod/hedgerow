@@ -40,6 +40,36 @@ describe "Account deletion (ADR-0029)" do
     Accounts::User.filter(pk: invited.pk).exists?.should be_true
   end
 
+  it "leaves no row with the user's id in any table" do
+    admin = SpecAccounts.create_user("admin@example.test", admin: true)
+    user = SpecAccounts.create_user("user@example.test", admin: true)
+    Accounts::Invitation.issue(user)
+    used, _ = Accounts::Invitation.issue(admin)
+    used.use!(user)
+    Browser.new.sign_in_as(user)
+    feed = SpecFeeds.feed
+    SpecFeeds.subscribe(user, feed, folder: Feeds::Folder.create!(user: user, name: "News"))
+    Feeds::Ingest.store(feed, SpecFeeds.rss(SpecFeeds.item("a") + SpecFeeds.item("b")))
+    Feeds::UserEntry.filter(user: user).order(:id).first!.star!
+
+    # Every reference to a user, in every app, so a table added later is checked too.
+    references = Marten.apps.app_configs.flat_map(&.models).flat_map do |model|
+      model.fields.select(Marten::DB::Field::ManyToOne).select(&.related_model.==(Accounts::User)).map { |field| {model, field} }
+    end
+    references.map { |(model, field)| "#{model.db_table}.#{field.db_column!}" }.should contain("user_entries.user_id")
+    rows = ->(model : Marten::DB::Model.class, column : String) do
+      Marten::DB::Connection.default.open(&.scalar("SELECT COUNT(*) FROM #{model.db_table} WHERE #{column} = #{user.pk}").as(Int64))
+    end
+    references.each do |(model, field)|
+      field.on_delete.should_not eq(Marten::DB::Deletion::Strategy::DO_NOTHING), "#{model.db_table}.#{field.db_column!}"
+      rows.call(model, field.db_column!).should be > 0 # the check below is not vacuous
+    end
+
+    Browser.new.sign_in_as(user).post("/settings/delete-account", {"password" => SpecAccounts::PASSWORD}).status.should eq 302
+    references.each { |(model, field)| rows.call(model, field.db_column!).should eq(0), "#{model.db_table}.#{field.db_column!}" }
+    Feeds::Feed.filter(pk: feed.pk).exists?.should be_true # shared, removed by the cleanup once unused
+  end
+
   it "keeps the account when the password was reset after it was checked" do
     SpecAccounts.create_user("admin@example.test", admin: true)
     user = SpecAccounts.create_user("user@example.test")

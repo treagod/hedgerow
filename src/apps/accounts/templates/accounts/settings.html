@@ -63,6 +63,15 @@
   </form>
 </section>
 
+<section class="app-section" aria-labelledby="data-heading">
+  <h2 class="app-section-heading" id="data-heading">{% translate "accounts.settings.data.heading" %}</h2>
+  <p class="app-section-text">{% translate "accounts.settings.data.body" %}</p>
+  <ul class="app-link-list">
+    <li><a href="{% url 'opml_export' %}" data-turbo="false" download>{% translate "accounts.settings.data.export" %}</a></li>
+    <li><a href="{% url 'opml' %}">{% translate "accounts.settings.data.opml" %}</a></li>
+  </ul>
+</section>
+
 {% if user.admin %}
 <section class="app-section" aria-labelledby="admin-heading">
   <h2 class="app-section-heading" id="admin-heading">{% translate "accounts.settings.admin_heading" %}</h2>

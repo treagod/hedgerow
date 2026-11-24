@@ -148,22 +148,30 @@ private def invalid_submissions(language : String) : Array(String)
   Accounts::User.all.delete
   Accounts::User.create!(email: "admin@example.test", password: SpecAccounts.password_hash, admin: true)
   user = SpecAccounts.create_user("user@example.test")
+  subscription = SpecFeeds.subscribe(user, SpecFeeds.feed("https://#{language}.example.test/feed"))
+  folder = Feeds::Folder.create!(user: user, name: "Folder")
+  Feeds::Folder.create!(user: user, name: "Taken")
   headers = {"Accept-Language" => language}
   forms = {
-    "/sign-in"                 => [{"email" => "", "password" => ""}, {"email" => "user@example.test", "password" => "wrong password!"}],
-    "/sign-up"                 => [{"email" => "not an e-mail", "password" => "short"}, {"email" => "user@example.test", "password" => "ä" * 37}, {"email" => "", "password" => ""}],
-    "/settings/theme"          => [{"theme" => "neon"}, {"theme" => ""}],
-    "/settings/locale"         => [{"locale" => "fr"}],
-    "/settings/time-zone"      => [{"time_zone" => "Mars/Olympus_Mons"}, {"time_zone" => ""}],
-    "/settings/password"       => [{"current_password" => "wrong password!", "new_password" => "a fine new passphrase"}, {"current_password" => "", "new_password" => "short"}],
-    "/settings/delete-account" => [{"password" => "wrong password!"}, {"password" => ""}],
+    "/sign-in"                       => [{"email" => "", "password" => ""}, {"email" => "user@example.test", "password" => "wrong password!"}],
+    "/sign-up"                       => [{"email" => "not an e-mail", "password" => "short"}, {"email" => "user@example.test", "password" => "ä" * 37}, {"email" => "", "password" => ""}],
+    "/settings/theme"                => [{"theme" => "neon"}, {"theme" => ""}],
+    "/settings/locale"               => [{"locale" => "fr"}],
+    "/settings/time-zone"            => [{"time_zone" => "Mars/Olympus_Mons"}, {"time_zone" => ""}],
+    "/settings/password"             => [{"current_password" => "wrong password!", "new_password" => "a fine new passphrase"}, {"current_password" => "", "new_password" => "short"}],
+    "/settings/delete-account"       => [{"password" => "wrong password!"}, {"password" => ""}],
+    "/feeds/new"                     => [{"url" => ""}, {"url" => "ftp://example.test/feed"}, {"url" => "http://10.0.0.1/"}],
+    "/feeds/#{subscription.pk}/edit" => [{"title" => "x" * 256}, {"folder_id" => "0"}],
+    "/folders/new"                   => [{"name" => ""}, {"name" => "Taken"}],
+    "/folders/#{folder.pk}/edit"     => [{"name" => "x" * 101}, {"name" => "Taken"}],
+    "/opml/import"                   => [{} of String => String],
   }
   previous = Hedgerow.settings.registration
   Hedgerow.settings.registration = "open"
   messages = [] of String
   forms.each do |path, submissions|
     submissions.each do |data|
-      browser = path.starts_with?("/settings") ? Browser.new.sign_in_as(user) : Browser.new
+      browser = path.starts_with?("/sign") ? Browser.new : Browser.new.sign_in_as(user)
       response = browser.post(path, data, headers: headers)
       response.status.should eq(422), "#{path} #{data} answered #{response.status}"
       found = error_messages(response.content)

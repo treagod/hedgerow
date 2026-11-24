@@ -14,11 +14,15 @@ if Marten.env.test? && ENV["HEDGEROW_E2E"]? == "1"
   Marten.settings.throttle.as(MartenThrottle::Settings).enabled = false
 end
 
+# HEDGEROW_WORKER=inline (default): fetch feeds in a fiber of this process (ADR-0007).
+worker = Fetching::Worker.start
+
 Marten.apply_execution_context_parallelism
 Marten::Server.setup
 
 Process.on_terminate do
   Marten::Log.info { "Shutting down" }
+  worker.try &.stop # the fetches in flight finish and release their claims
   Marten::Server.stop
 end
 

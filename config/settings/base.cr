@@ -18,6 +18,7 @@ Marten.configure do |config|
     MartenLucide::App,
     MartenAuth::App,
     Accounts::App,
+    Feeds::App,
     Hedgerow::App, # last: its {% importmap %} tag replaces MartenImportmap's
   ] of Marten::Apps::Config.class
 
@@ -65,6 +66,11 @@ Marten.configure do |config|
     {"password" => "/settings/password", "delete_account" => "/settings/delete-account"}.each do |name, path|
       rule "#{name}_user", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_user
       rule "#{name}_address", path, limit: 5, per: 15.minutes, methods: ["POST"], identifier: by_address
+    end
+    # Each can cause outbound requests (ADR-0017, ADR-0027).
+    {"feed_new" => "/feeds/new", "opml_import" => "/opml/import"}.each do |name, path|
+      rule "#{name}_user", path, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_user
+      rule "#{name}_address", path, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_address
     end
     rule "image_user", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_user
     rule "image_address", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_address

@@ -16,33 +16,39 @@ module Fetching
     WELL_KNOWN     = %w(/feed /feed.xml /rss /rss.xml /atom.xml /index.xml /feed.json)
     HTTP           = {"http", "https"}
 
-    # *url* is where the feed answered, after redirects.
-    record Found, url : String, feed : FeedParser::Feed
+    # *url* is the URL to store: where the feed answered, unless the redirect chain began with a
+    # temporary redirect, then the URL requested (ADR-0008). *headers* carry the validators.
+    record Found, url : String, feed : FeedParser::Feed, headers : ::HTTP::Headers
 
-    # The message is for the user; *key* names it in the locale files.
+    # The message is for the user; *key* names it in the locale files. *kind* is the
+    # `SafeHTTP::Error` kind of the request for the URL itself when that request failed, so a caller
+    # can tell an unreachable or blocked address from a page without a feed.
     class Error < Exception
       getter key : String
+      getter kind : String?
 
-      def initialize(@key : String)
+      def initialize(@key : String, @kind : String? = nil)
         super(I18n.t(key))
       end
     end
 
     def self.find(url : String, deadline : Time::Instant = Time.instant + DEADLINE) : Array(Found)
-      found = search(url, deadline)
-      raise Error.new("fetching.discovery.not_found") if found.empty?
+      failure = nil
+      found = search(url, deadline) { |kind| failure = kind }
+      raise Error.new("fetching.discovery.not_found", failure) if found.empty?
       found
     end
 
-    private def self.search(url : String, deadline : Time::Instant) : Array(Found)
+    private def self.search(url : String, deadline : Time::Instant, &failed : String? ->) : Array(Found)
       page = begin
-        SafeHTTP.get(url, deadline)
+        SafeHTTP.get(url, deadline).tap { failed.call(nil) }
       rescue error : SafeHTTP::Error
         timed_out! if error.kind == "timeout"
+        failed.call(error.kind)
         if error.kind == "dns"
           # A bare host without a DNS record is retried once with www. (ADR-0008).
           www = with_www(url)
-          return www ? search(www, deadline) : [] of Found
+          return www ? search(www, deadline, &failed) : [] of Found
         end
         nil # blocked, refused and the like: no page to read, the well-known paths may still answer
       end
@@ -76,8 +82,10 @@ module Fetching
     end
 
     private def self.confirm(result : SafeHTTP::Result) : Found?
-      return unless result.status.in?(200..299)
-      Found.new(result.url.to_s, FeedParser.parse(result.text, result.url))
+      return unless result.status == 200 # ADR-0008: a feed is a 200 with a parsable document
+      first = result.redirects.first?
+      url = first && !first.status.in?(301, 308) ? first.url : result.url
+      Found.new(url.to_s, FeedParser.parse(result.text, result.url), result.headers)
     rescue FeedParser::NotAFeed
       nil
     end

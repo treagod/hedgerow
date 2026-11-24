@@ -57,4 +57,38 @@ describe HedgerowTest::FixtureServer do
       FileUtils.rm_rf("tmp/spec_fixtures")
     end
   end
+
+  it "answers /status/<code>, /retry-after and /etag/<file>, and tracks concurrency per Host" do
+    server = HedgerowTest::FixtureServer.new.start
+    begin
+      HTTP::Client.get(server.url("/status/418")).status_code.should eq 418
+      retry = HTTP::Client.get(server.url("/retry-after?status=429&seconds=120"))
+      retry.status_code.should eq 429
+      retry.headers["Retry-After"].should eq "120"
+      HTTP::Client.get(server.url("/retry-after?seconds=5")).status_code.should eq 503
+
+      first = HTTP::Client.get(server.url("/etag/feeds/atom.xml"))
+      first.status_code.should eq 200
+      first.body.should contain "Hedgerow Test Feed"
+      etag = first.headers["ETag"]
+      first.headers["Last-Modified"]?.should_not be_nil
+      HTTP::Client.get(server.url("/etag/feeds/atom.xml"), headers: HTTP::Headers{"If-None-Match" => etag}).status_code.should eq 304
+      HTTP::Client.get(server.url("/etag/feeds/atom.xml"), headers: HTTP::Headers{"If-None-Match" => %("other")}).status_code.should eq 200
+      HTTP::Client.get(server.url("/etag/..%2Fsupport%2Ffeeds.cr")).status_code.should eq 404
+
+      server.reset_stats!
+      done = Channel(Nil).new
+      {"a.test", "a.test", "b.test"}.each do |host|
+        spawn do
+          HTTP::Client.get(server.url("/slow?ms=200"), headers: HTTP::Headers{"Host" => host})
+          done.send(nil)
+        end
+      end
+      3.times { done.receive }
+      server.max_concurrency_for_host("a.test").should eq 2
+      server.max_concurrency_for_host("b.test").should eq 1
+    ensure
+      server.close
+    end
+  end
 end

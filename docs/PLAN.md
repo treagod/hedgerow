@@ -370,8 +370,8 @@ Gate: `bin/test-all`. This phase adds forms but no reading UI; its browser tests
   subscribing to one URL in two spellings share one feed row and cause one fetch (fixture server
   count); two concurrent subscribes to one new URL end with one feed row (`ON CONFLICT`, ADR-0005);
   no transaction is open while the fetch runs; a new subscription gets rows for the 50 newest
-  entries, the newest 10 unread; unsubscribing keeps starred rows, marks them read, and they show
-  "Unsubscribed"; resubscribing keeps those rows' state; subscribing to a gone feed fetches it and
+  entries, the newest 10 unread; unsubscribing keeps starred rows and marks them read (that they
+  show "Unsubscribed" is 1.4's `lists_spec`); resubscribing keeps those rows' state; subscribing to a gone feed fetches it and
   reactivates it, or shows "This feed is gone" and creates nothing; the subscription limit holds;
   error messages for not-a-feed, unreachable and blocked addresses (one generic text for every
   blocked address).
@@ -403,26 +403,66 @@ Gate: `bin/test-all`. This phase adds forms but no reading UI; its browser tests
   answers 404; throttle rules for `/feeds/new` and `/opml/import`.
 - `spec/apps/feeds/resanitize_spec.cr`: `bin/manage resanitize` rewrites stored content.
 
-- [ ] Models and migrations: `feeds`, `entries`, `folders`, `subscriptions`, `user_entries`
+Gate passed (2026-11-23): `bin/test-all` — SQLite 367 examples (2 min 1 s), PostgreSQL 367 examples (2 min 15 s), Playwright 165 passed (135 SQLite + 30 PostgreSQL), 0 failed; `bin/smoke-container` — passed, image 114 MB.
+
+Gate passed again after the review fixes (2026-11-23): `bin/test-all` — SQLite 402 examples (2 min 7 s), PostgreSQL 402 examples (1 min 51 s), Playwright 165 passed (135 SQLite + 30 PostgreSQL), 0 failed; `bin/smoke-container` — passed, image 114 MB. What two reviews found and what changed:
+- One writer per feed and per user: `Feeds::Queries.lock_feed` / `lock_user` (a portable `UPDATE … SET updated_at = updated_at`) open every transaction that adds or removes a feed's rows: `Ingest.write`, `Subscribe.add_subscription`, `Unsubscribe`, each OPML chunk. Order: the user's row, then feed rows by `url_key`. On PostgreSQL READ COMMITTED a fan-out and a backfill (or an unsubscribe) no longer miss each other's rows.
+- The subscription limit and the 200-folder limit are checked again under the user's lock (`Subscribe.reserve`, per OPML chunk, `Folder.find_or_create`); two requests at once can no longer pass them.
+- The worker's claim returns a lease (`locked_until` in whole milliseconds) and re-checks for a subscriber; the result is written only while the lease holds (`Ingest::LeaseLost`). Only 200 (and 304) count as success. A permanent redirect that keeps the `url_key` (http → https, a trailing slash) updates `url`; the move is its own statement after the outcome is stored. `Worker#stop` ends the loop on SIGTERM (server and `bin/manage worker`).
+- Subscribe keeps ETag and Last-Modified of its first fetch and stores the requested URL after a 302/307; a gone feed is claimed only while it is still gone, and the answer reads the feed again.
+- Cleanup deletes each batch with its filters again (a row starred or a session renewed meanwhile stays) and walks unused feeds and unreferenced entries by id until none are left.
+- OPML: the file is decoded first (UTF-16 by its BOM, else the declared encoding), then any DTD is refused, in the text and again in the parsed document; every outline is walked and counted, below feed outlines too; an empty `xmlUrl` counts as skipped; every folder outline is created, empty ones too. `FeedURL` refuses ports above 65535.
+- The content hash includes the entry's base URL; new entries go in with one `bulk_create`; `resanitize` writes only content it read (`each_batch`, conditional update).
+- Race specs force the interleaving with `Hedgerow::Checkpoint` (a no-op outside specs) and `SpecInterleave.run`; each one was seen failing on the code before the fix (the feed-writer ones on PostgreSQL only, SQLite serializes writes).
+
+Deviations and readings (ADR-0007, 0008, 0014 and 0027 corrected to match on 2026-11-24):
+- Back-off: `min(base × 2^failure_count, 24 h)` uses the count after the failure, so the first failure waits 2 × base; the jitter (0–10 %) is added after the cap, so a long-failing feed waits 24–26.4 h. The `Retry-After` row is capped at exactly 24 h.
+- `FeedURL.normalize` percent-encodes bytes outside printable ASCII in path and query (case and order kept), so every `url_key` is ASCII.
+- OPML import never fetches (ADR-0007). A gone feed in the file gets the subscription and the treatment of "Try again": active, failures 0, due now; if it is still gone, the worker deactivates it again and the subscription stays (owner's decision, 2026-11-23).
+- An OPML outline's name is kept as the subscription's title unless the feed has been parsed and its title is that name. A never-parsed feed's title is only a placeholder from some outline, so comparing with it would lose the name on a fresh instance; the first parse clears names equal to the publisher's title, as ADR-0027 says. Approved with the review-fix plan.
+- OPML with any `<!DOCTYPE` is refused, not only one with `<!ENTITY`.
+- A parsable feed with a 2xx other than 200 (e.g. 206) is a failure `http-<code>`, in the worker and in discovery: ADR-0008's table names only 200 and 304 as success.
+- One request per host holds within one worker process, across ticks too (a tick waits for its fetches). Two worker processes, or two web processes during a deploy, can each fetch from one host, and a redirect can reach a host another fetch is using; README says so (owner's decision, 2026-11-23: document, no host lease).
+- Throughput stays as ADR-0007 sets it, 20 feeds per 10 s, about 3,600 feeds at the 30-minute interval; README says so and "Fetch now" no longer promises a minute (owner's decision, 2026-11-23).
+- `bin/manage worker`, `vacuum` and `resanitize` print plain English: CLI output is for the operator, not ADR-0014's user-visible UI (owner's decision, 2026-11-23; the `create_admin` prompts from 1.1 stay translated).
+- `Discovery::Error` gained `kind`, the `SafeHTTP::Error` kind of the URL's own request, so Subscribe can tell blocked and unreachable from "no feed"; key and message are unchanged.
+- "Unsubscribed" on kept starred rows: the rows (read, starred, `feed_id` kept, no subscription) are proven in `subscribe_spec`; the label is in 1.4's gate (`lists_spec`), and the 1.3 gate text above says so.
+
+Notes for later phases:
+- Routes: `/feeds/new` redirects to `/feeds/<subscription id>` and `/folders/new` to `/folders/<folder id>`; both pages are 1.4's (`<id:pk>` is the subscription's or folder's id, looked up through `user.subscriptions` / `user.folders`, 404 otherwise; base class `Feeds::Page`). Unsubscribe and folder delete redirect to `/`.
+- Marten memoizes `user.subscriptions`, `user.folders` and `user.user_entries` per user object, result cache included: after `to_a` or `each` on the bare relation, `count` and `exists?` answer from that cache. Use `.all`, `filter` or `order` for a fresh query.
+- Marten's `Model.transaction` returns a Bool, not the block's value. Templates cannot render a `record`; pass hashes or plain values.
+- Read state only through `UserEntry#mark_read!`, `#mark_unread!`, `#star!`, `#unstar!` (each returns whether it changed something and touches `updated_at`) and `UserEntry.mark_all_read!(rows, up_to)` (`up_to` = the highest `user_entries.id` the list showed, ADR-0018). A kept starred row of an unsubscribed feed has `feed_id` but no `subscriptions` row: that is the "Unsubscribed" case. `Subscription#display_title` is the user's name or the feed's title.
+- `feeds.last_error` holds a SafeHTTP kind, `not-a-feed`, `gone` or `http-<code>`; the texts are `feeds.errors.*` (`FeedEditHandler#error_text`). From 10 consecutive failures (`failure_count >= 10`) the sidebar should flag the feed (ADR-0008); 1.3 shows the last error and last success only on the edit page.
+- The worker starts inline from `src/server.cr` unless `HEDGEROW_WORKER=external` (also in `bin/e2e-server`, where it fetches from the fixture server). It ticks every 10 s (20 due feeds, `HEDGEROW_FETCH_CONCURRENCY` hosts at once, one host per fiber), runs the cleanup 10 minutes after start and then daily, and logs as `hedgerow.worker` / `hedgerow.cleanup`. "Fetch now" and "Try again" only make the feed due; the next tick fetches it. Neither is throttled.
+- Writes that can meet another process's SQLite write lock go through `Hedgerow::DB::Dialect.retry_busy { … }` around the whole transaction (Subscribe, Unsubscribe, Ingest from the worker, OPML chunks of 100 outlines, folder creation).
+- A transaction that adds or removes a feed's `user_entries` starts with `Feeds::Queries.lock_feed`; one that adds subscriptions or folders starts with `lock_user` (via `Subscribe.reserve` for subscriptions). Lock order: user, then feeds by `url_key`. Marking read or starring needs neither.
+- `Unsubscribe.call(user, subscription)`. Marten refuses `delete` on a relation set such as `user.subscriptions` ("Delete with joins"); filter by the signed-in user's id instead.
+- The worker's `claim` returns a lease; `Worker.process(feed, lease, deadline)` writes only while it holds.
+- New feeds from OPML are due at once and titled from the outline (`title`, `text`, host), and the outline's name is the subscription's title until the first parse clears it if the publisher uses it too.
+- 1.4: the All and Today lists order by `published_at DESC, id DESC` over all of a user's rows; the review asked for an index `(user_id, published_at, id)`. Add it with those queries and check their plans on both databases (ARCHITECTURE "Data model").
+- Spec helpers: `SpecFeeds.feed`, `.subscribe`, `.entry`, `.user_entry`, `.rss`/`.item` (synthetic RSS), `.with_fixtures`, `.concurrently` (fibers that really interleave). `SpecInterleave.run(:checkpoint, first, second)` stops `first` at a `Hedgerow::Checkpoint.reach(:checkpoint)` until `second` has run or waits on a lock (on SQLite that wait is the 5 s busy_timeout); `SpecInterleave.at(:checkpoint) { … }` runs a block there. Fixture server: `/status/<code>[?file=]`, `/retry-after?status=&seconds=` (seconds or an HTTP date), `/etag/<file>` (ETag and Last-Modified, 304 on `If-None-Match`), `/slash/<file>` (301 to the same path with a trailing slash), `headers_for(path)`, `max_concurrency_for_host`. Playwright: `e2e/support/feeds.ts` (`addFixtureFeed(page, path)` returns the subscription id, `addFolder`).
+
+- [x] Models and migrations: `feeds`, `entries`, `folders`, `subscriptions`, `user_entries`
       (Stage 1 columns only); `AUTOINCREMENT` on SQLite, or stop and report (ADR-0005)
-- [ ] `Feeds::FeedURL.normalize` and `url_key` (ADR-0027)
-- [ ] `UserEntry#mark_read!`, `#mark_unread!`, `#star!`, `#unstar!` and `UserEntry.mark_all_read!`
+- [x] `Feeds::FeedURL.normalize` and `url_key` (ADR-0027)
+- [x] `UserEntry#mark_read!`, `#mark_unread!`, `#star!`, `#unstar!` and `UserEntry.mark_all_read!`
       (they touch `updated_at`; ADR-0018)
-- [ ] `Feeds::Ingest` (200 items, `last_seen_at`), `Feeds::Subscribe` (fetch first with a 10 s
+- [x] `Feeds::Ingest` (200 items, `last_seen_at`), `Feeds::Subscribe` (fetch first with a 10 s
       deadline, then one short transaction; 50 newest; per-user limit); the 200-folder limit per
       user (ADR-0027), `Feeds::Unsubscribe`
-- [ ] `Fetching::Worker` (loop, claim right before each fetch, concurrency, per-host
+- [x] `Fetching::Worker` (loop, claim right before each fetch, concurrency, per-host
       serialization, back-off, moves, 410 and reactivation), started inline by the server or by
       `bin/manage worker`
-- [ ] `Maintenance::Cleanup` (ADR-0025), run by the worker loop; `bin/manage vacuum`;
+- [x] `Maintenance::Cleanup` (ADR-0025), run by the worker loop; `bin/manage vacuum`;
       `HEDGEROW_KEEP_READ_DAYS`, `HEDGEROW_KEEP_UNREAD_DAYS`
-- [ ] `Feeds::Opml` import and export; "Your data" on `/settings` links the export (ADR-0029)
-- [ ] Pages in `layouts/page.html`: `/feeds/new` (URL field; when discovery finds several feeds,
+- [x] `Feeds::Opml` import and export; "Your data" on `/settings` links the export (ADR-0029)
+- [x] Pages in `layouts/page.html`: `/feeds/new` (URL field; when discovery finds several feeds,
       a choice), `/feeds/<id>/edit` (title, folder, refresh, last error and last success, "This
       feed is gone" with "Try again", unsubscribe behind a confirmation `popover`), `/folders/new`, `/folders/<id>/edit`, `/opml` (import form,
       export link). After adding a feed the handler redirects to `/feeds/<id>`; that page arrives
       in 1.4, until then the spec checks only the `Location` header
-- [ ] `bin/manage resanitize`
+- [x] `bin/manage resanitize`
 
 > **Prompt:** Implement Phase 1.3 of docs/PLAN.md. Read AGENTS.md, docs/ARCHITECTURE.md and
 > ADR-0005, 0006, 0007, 0008, 0017, 0018, 0025, 0027 and 0029 first. Order: models and migrations,

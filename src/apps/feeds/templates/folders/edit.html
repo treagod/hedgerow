@@ -1,0 +1,33 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "feeds.folders.edit_title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "feeds.folders.edit_heading" %}{% endblock %}
+{% block page_content %}
+{% if saved %}<p class="app-notice" role="status">{% translate "feeds.folders.saved" %}</p>{% endif %}
+<section class="app-section" aria-labelledby="rename-heading">
+  <h2 class="app-section-heading" id="rename-heading">{% translate "feeds.folders.rename_heading" %}</h2>
+  <form method="post" action="{% url 'folder_edit' id: folder.pk %}" class="app-form">
+    {% csrf_input %}
+    <div class="app-field">
+      <label for="name">{% translate "feeds.folders.name" %}</label>
+      <input id="name" name="name" type="text" value="{{ name }}" maxlength="100" required{% if schema.name.errored? %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+      {% if schema.name.errored? %}<p class="app-field-error" id="name-error">{% for error in schema.name.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
+    <button type="submit" class="button button-secondary">{% translate "feeds.folders.save" %}</button>
+  </form>
+</section>
+<section class="app-section app-section-danger" aria-labelledby="delete-folder-heading">
+  <h2 class="app-section-heading" id="delete-folder-heading">{% translate "feeds.folders.delete_heading" %}</h2>
+  <form method="post" action="{% url 'folder_delete' id: folder.pk %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "feeds.folders.delete_body" %}</p>
+    <button type="button" class="button app-button-danger" popovertarget="delete-folder-confirm">{% translate "feeds.folders.delete" %}</button>
+    <div id="delete-folder-confirm" class="app-popover" popover>
+      <p>{% translate "feeds.folders.delete_confirm" %}</p>
+      <div class="app-popover-actions">
+        <button type="button" class="button button-secondary" popovertarget="delete-folder-confirm" popovertargetaction="hide">{% translate "feeds.folders.cancel" %}</button>
+        <button type="submit" class="button app-button-danger">{% translate "feeds.folders.delete_submit" %}</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}

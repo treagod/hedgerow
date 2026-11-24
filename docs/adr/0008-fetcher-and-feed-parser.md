@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-24 (Phase 1.3): the back-off formula counts the failure just recorded, and
+the jitter is added after the 24 h cap.
+
 Corrected 2026-11-23 (Phase 1.2 review): the 5-candidate cap applies only to the steps that read
 the page; all seven well-known paths are tried (owner's decision).
 
@@ -53,7 +56,7 @@ every request included, shares one 10 s deadline (ADR-0009); when it runs out th
 | Outcome | `failure_count` | Next fetch |
 | --- | --- | --- |
 | 200 with a parsable feed, or 304 | 0 | `base` |
-| DNS, connect, TLS, timeout, 5xx, 403, 404, 200 that is not a feed, too large | +1 | `min(base × 2^failure_count, 24 h)` plus up to 10 % jitter |
+| DNS, connect, TLS, timeout, 5xx, 403, 404, 200 that is not a feed, too large | +1 | `min(base × 2^failure_count, 24 h)` plus 0–10 % jitter, with `failure_count` after this failure (the first failure waits 2 × base) and the jitter added after the cap (24–26.4 h at most) |
 | 429 or 503 with `Retry-After` | +1 | the later of `Retry-After` and the row above, at most 24 h |
 | 410 | +1 | never: `active = false` |
 

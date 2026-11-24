@@ -65,6 +65,90 @@ module Hedgerow
         end
       end
 
+      BUSY_ATTEMPTS = 3
+
+      # Runs *block* (a whole transaction) again when SQLite answers SQLITE_BUSY, at most three
+      # times in all (ADR-0005 rule 7). The short sleep lets the fiber holding the lock finish.
+      def self.retry_busy(&)
+        attempt = 1
+        loop do
+          return yield
+        rescue error : SQLite3::Exception
+          raise error unless error.code & 0xff == 5 && attempt < BUSY_ATTEMPTS # SQLITE_BUSY and its extended codes
+          attempt += 1
+          sleep 50.milliseconds
+        end
+      end
+
+      # SQLite: hands the free pages back to the file system (ADR-0025). PostgreSQL's autovacuum
+      # needs nothing from Hedgerow.
+      def self.incremental_vacuum(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Nil
+        return unless conn.is_a?(Marten::DB::Connection::SQLite)
+
+        conn.open(&.exec("PRAGMA incremental_vacuum"))
+      end
+
+      # `bin/manage vacuum`: a full VACUUM on SQLite, which also switches a database created without
+      # incremental mode to it (ADR-0025). Returns false on PostgreSQL, where there is nothing to do.
+      def self.vacuum(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        return false unless conn.is_a?(Marten::DB::Connection::SQLite)
+
+        conn.open do |connection|
+          connection.exec("PRAGMA auto_vacuum = INCREMENTAL")
+          connection.exec("VACUUM")
+        end
+        true
+      end
+
+      # Pages the database file holds but does not use: SQLite's free list; 0 on PostgreSQL.
+      def self.free_pages(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Int64
+        return 0_i64 unless conn.is_a?(Marten::DB::Connection::SQLite)
+
+        conn.open(&.scalar("PRAGMA freelist_count").as(Int64))
+      end
+
+      # Whether the database keeps a free list of its own that Hedgerow empties (SQLite).
+      def self.free_list?(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        conn.is_a?(Marten::DB::Connection::SQLite)
+      end
+
+      # The test exception of ADR-0020: turns incremental vacuum off, as on a database created
+      # before ADR-0025, so a spec can show that `vacuum` converts it. Nothing to do on PostgreSQL.
+      def self.disable_incremental_for_specs!(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Nil
+        raise "Dialect.disable_incremental_for_specs! may only be called in the test environment" unless Marten.env.test?
+        return unless conn.is_a?(Marten::DB::Connection::SQLite)
+
+        conn.open do |connection|
+          connection.exec("PRAGMA auto_vacuum = NONE")
+          connection.exec("VACUUM")
+        end
+      end
+
+      # The indexes of *table* as the database has them, name => columns in index order, unique
+      # constraints included. For specs that check the live schema (ADR-0018).
+      def self.index_columns(table : String, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Hash(String, Array(String))
+        sql = case conn
+              when Marten::DB::Connection::SQLite
+                "SELECT il.name, ii.name FROM pragma_index_list(?) il JOIN pragma_index_info(il.name) ii ORDER BY il.name, ii.seqno"
+              else
+                "SELECT i.relname, a.attname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid " \
+                "JOIN pg_class t ON t.oid = x.indrelid JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(x.indkey) " \
+                "WHERE t.relname = $1 ORDER BY i.relname, array_position(x.indkey::int2[], a.attnum)"
+              end
+        indexes = Hash(String, Array(String)).new { |hash, name| hash[name] = [] of String }
+        conn.open do |connection|
+          connection.query_all(sql, table, as: {String, String}).each { |(name, column)| indexes[name] << column }
+        end
+        indexes
+      end
+
+      # Whether the database gives free pages back incrementally (SQLite `auto_vacuum = 2`).
+      def self.incremental?(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        return true unless conn.is_a?(Marten::DB::Connection::SQLite)
+
+        conn.open(&.scalar("PRAGMA auto_vacuum").as(Int64)) == 2
+      end
+
       # Test databases are named `test`, `e2e`, `*_test` or `*_e2e` (SQLite: the file name without
       # `.db`). bin/e2e-server applies the same rule.
       TEST_DATABASE_NAME = /(\A|_)(test|e2e)\z/

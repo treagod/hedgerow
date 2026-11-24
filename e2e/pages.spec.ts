@@ -3,23 +3,43 @@ import { checkA11y } from "./support/a11y";
 import { openAs, watchErrors } from "./support/contexts";
 import { themeFor } from "./support/users";
 import { shot } from "./support/screenshots";
+import { addFixtureFeed, addFolder } from "./support/feeds";
+import type { Page, TestInfo } from "@playwright/test";
 
 const DARK_CANVAS = "rgb(16, 27, 22)";
 const LIGHT_CANVAS = "rgb(247, 246, 241)";
 
-const PAGES = [
+type Path = string | ((page: Page, testInfo: TestInfo) => Promise<string>);
+
+const PAGES: { name: string; path: Path; as: "admin" | "theme" | "anonymous"; heading: string }[] = [
   { name: "sign-in", path: "/sign-in", as: "anonymous", heading: "Sign in to hedgerow" },
   { name: "sign-up", path: "/sign-up", as: "anonymous", heading: "Create your account" },
   { name: "settings", path: "/settings", as: "theme", heading: "Settings" },
   { name: "admin-users", path: "/admin/users", as: "admin", heading: "Users" },
   { name: "admin-invitations", path: "/admin/invitations", as: "admin", heading: "Invitations" },
-] as const;
+  { name: "feed-new", path: "/feeds/new", as: "theme", heading: "Add a feed" },
+  {
+    name: "feed-edit",
+    path: async (page) => `/feeds/${await addFixtureFeed(page, "/feeds/atom.xml")}/edit`,
+    as: "theme",
+    heading: "Feed settings",
+  },
+  { name: "folder-new", path: "/folders/new", as: "theme", heading: "New folder" },
+  {
+    name: "folder-edit",
+    path: async (page, testInfo) => `/folders/${await addFolder(page, `Folder ${testInfo.project.name} ${Date.now()}`)}/edit`,
+    as: "theme",
+    heading: "Folder",
+  },
+  { name: "opml", path: "/opml", as: "theme", heading: "Import and export" },
+];
 
 for (const { name, path, as, heading } of PAGES) {
   test(`${name} renders, follows the theme and passes axe`, async ({ browser }, testInfo) => {
     const { context, page } = await openAs(browser, testInfo, as);
     const done = watchErrors(page);
-    const response = await page.goto(path, { waitUntil: "networkidle" });
+    const target = typeof path === "string" ? path : await path(page, testInfo);
+    const response = await page.goto(target, { waitUntil: "networkidle" });
     expect(response?.status()).toBe(200);
     await expect(page.locator("h1")).toHaveText(heading);
 

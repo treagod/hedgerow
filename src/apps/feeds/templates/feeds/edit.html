@@ -1,0 +1,74 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "feeds.edit.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "feeds.edit.heading" %}{% endblock %}
+{% block page_content %}
+{% if saved == "1" %}<p class="app-notice" role="status">{% translate "feeds.edit.saved" %}</p>{% endif %}
+{% if saved == "refresh" %}<p class="app-notice" role="status">{% translate "feeds.edit.refreshing" %}</p>{% endif %}
+{% if gone_since %}
+<div class="app-notice app-notice-error" role="alert">
+  <p>{% translate "feeds.edit.gone" date: gone_since %}</p>
+  <form method="post" action="{% url 'feed_refresh' id: subscription.pk %}">
+    {% csrf_input %}
+    <button type="submit" class="button button-secondary">{% translate "feeds.edit.try_again" %}</button>
+  </form>
+</div>
+{% endif %}
+
+<section class="app-section" aria-labelledby="subscription-heading">
+  <h2 class="app-section-heading" id="subscription-heading">{% translate "feeds.edit.subscription_heading" %}</h2>
+  <form method="post" action="{% url 'feed_edit' id: subscription.pk %}" class="app-form">
+    {% csrf_input %}
+    <div class="app-field">
+      <label for="title">{% translate "feeds.edit.name" %}</label>
+      <input id="title" name="title" type="text" value="{{ title }}" maxlength="255"{% if schema.title.errored? %} aria-invalid="true" aria-describedby="title-error"{% else %} aria-describedby="title-hint"{% endif %}>
+      <p class="app-field-hint" id="title-hint">{% translate "feeds.edit.name_hint" title: feed.title %}</p>
+      {% if schema.title.errored? %}<p class="app-field-error" id="title-error">{% for error in schema.title.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
+    <div class="app-field">
+      <label for="folder_id">{% translate "feeds.edit.folder" %}</label>
+      <select id="folder_id" name="folder_id"{% if schema.folder_id.errored? %} aria-invalid="true" aria-describedby="folder_id-error"{% endif %}>
+        <option value="">{% translate "feeds.edit.no_folder" %}</option>
+        {% for option in folders %}<option value="{{ option.pk }}"{% if option.pk == folder_id %} selected{% endif %}>{{ option.name }}</option>{% endfor %}
+      </select>
+      {% if schema.folder_id.errored? %}<p class="app-field-error" id="folder_id-error">{% for error in schema.folder_id.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
+    <button type="submit" class="button button-secondary">{% translate "feeds.edit.save" %}</button>
+  </form>
+</section>
+
+<section class="app-section" aria-labelledby="fetching-heading">
+  <h2 class="app-section-heading" id="fetching-heading">{% translate "feeds.edit.fetching_heading" %}</h2>
+  <dl class="app-facts">
+    <dt>{% translate "feeds.edit.address" %}</dt>
+    <dd>{{ feed.url }}</dd>
+    <dt>{% translate "feeds.edit.last_success" %}</dt>
+    <dd>{% if last_success %}{{ last_success }}{% else %}{% translate "feeds.edit.never" %}{% endif %}</dd>
+    {% if last_error %}
+    <dt>{% translate "feeds.edit.last_error" %}</dt>
+    <dd>{{ last_error }}</dd>
+    {% endif %}
+  </dl>
+  {% unless gone_since %}
+  <form method="post" action="{% url 'feed_refresh' id: subscription.pk %}">
+    {% csrf_input %}
+    <button type="submit" class="button button-secondary">{% translate "feeds.edit.refresh" %}</button>
+  </form>
+  {% endunless %}
+</section>
+
+<section class="app-section app-section-danger" aria-labelledby="unsubscribe-heading">
+  <h2 class="app-section-heading" id="unsubscribe-heading">{% translate "feeds.edit.unsubscribe_heading" %}</h2>
+  <form method="post" action="{% url 'feed_unsubscribe' id: subscription.pk %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "feeds.edit.unsubscribe_body" %}</p>
+    <button type="button" class="button app-button-danger" popovertarget="unsubscribe-confirm">{% translate "feeds.edit.unsubscribe" %}</button>
+    <div id="unsubscribe-confirm" class="app-popover" popover>
+      <p>{% translate "feeds.edit.unsubscribe_confirm" %}</p>
+      <div class="app-popover-actions">
+        <button type="button" class="button button-secondary" popovertarget="unsubscribe-confirm" popovertargetaction="hide">{% translate "feeds.edit.cancel" %}</button>
+        <button type="submit" class="button app-button-danger">{% translate "feeds.edit.unsubscribe_submit" %}</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}

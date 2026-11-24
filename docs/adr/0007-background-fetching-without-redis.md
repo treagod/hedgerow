@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-24 (Phase 1.3 review): one request per host holds within one worker process;
+the throughput ceiling is stated below (owner's decisions, 2026-11-23).
+
 ## Context
 Feeds must be fetched without anyone looking at the page. The owner wants no Redis or Dragonfly if
 it can be avoided. The work is one kind of job, "fetch feed X when it is due" (Stage 2 adds "extract
@@ -12,11 +15,16 @@ No job queue and no extra service. The schedule lives in the `feeds` table.
 
 - `feeds.next_fetch_at` says when a feed is due. `feeds.locked_until` (never null, default 1970) says
   who is working on it.
-- **Worker loop** (`Fetching::Worker#run`, every 10 s):
+- **Worker loop** (`Fetching::Worker#run`, every 10 s; at 20 feeds per tick one worker fetches
+  about 3,600 feeds per 30 minutes, fewer when hosts are slow; README states this ceiling):
   1. Select up to 20 feeds with `active = true`, at least one subscription, `next_fetch_at <= now`
      and `locked_until <= now`, oldest first.
   2. Hand them to at most `HEDGEROW_FETCH_CONCURRENCY` (default 4) fibers, never two requests to
      one host at the same time. A feed waits unclaimed until a fiber and its host are free.
+     This holds within one worker process, across ticks too (a tick waits for its fetches). Two
+     worker processes (an external worker plus another, or two web processes during a blue/green
+     switch) can each fetch from one host, and a redirect can reach a host another fetch is
+     using; README says so. There is no cross-process host lease.
   3. Claim each feed **right before its fetch starts**:
      `Feed.filter(id: id, active: true, next_fetch_at__lte: now, locked_until__lte: now)
      .update(locked_until: now + 5.minutes)`. An affected-row count of 1 means this worker owns the

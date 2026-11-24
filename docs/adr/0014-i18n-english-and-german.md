@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-24 (Phase 1.3): operator CLI output may stay English (owner's decision,
+2026-11-23).
+
 ## Decision
 - Available locales `en` and `de`; default and fallback `en`. Translations are YAML files in
   `src/locales/` (`en.yml`, `de.yml`), one top-level key per app (`accounts`, `feeds`, `reader`, …).
@@ -16,6 +19,9 @@ Status: Accepted (2026-11-17)
   `de.yml` carries German translations under their own keys (Marten's `marten.…` namespace and
   marten-auth's), so a German form never shows an English error.
 - URLs are not localized.
+- Output of operator commands (`bin/manage worker`, `vacuum`, `resanitize`) is English: it is for
+  the operator, not user-visible UI. The `create_admin` and `set_password` prompts from Phase 1.1
+  stay translated.
 - Feed and article content is never translated or altered. The reader sets `lang` on the article
   from the feed's language when it is known, so hyphenation and screen readers work.
 

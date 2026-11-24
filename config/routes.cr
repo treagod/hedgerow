@@ -18,6 +18,17 @@ Marten.routes.draw do
 
   path "/img/<sig:str>/<b64:str>", Reader::ImageProxyHandler, name: "image_proxy"
 
+  path "/feeds/new", Feeds::FeedNewHandler, name: "feed_new"
+  path "/feeds/<id:pk>/edit", Feeds::FeedEditHandler, name: "feed_edit"
+  path "/feeds/<id:pk>/refresh", Feeds::FeedRefreshHandler, name: "feed_refresh"
+  path "/feeds/<id:pk>/unsubscribe", Feeds::FeedUnsubscribeHandler, name: "feed_unsubscribe"
+  path "/folders/new", Feeds::FolderNewHandler, name: "folder_new"
+  path "/folders/<id:pk>/edit", Feeds::FolderEditHandler, name: "folder_edit"
+  path "/folders/<id:pk>/delete", Feeds::FolderDeleteHandler, name: "folder_delete"
+  path "/opml", Feeds::OpmlHandler, name: "opml"
+  path "/opml/import", Feeds::OpmlImportHandler, name: "opml_import"
+  path "/opml/export", Feeds::OpmlExportHandler, name: "opml_export"
+
   if (Marten.env.development? || Marten.env.test?) && Marten.settings.assets.url.starts_with?("/")
     path "#{Marten.settings.assets.url}<path:path>", Marten::Handlers::Defaults::Development::ServeAsset, name: "assets"
   end

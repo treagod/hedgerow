@@ -1,0 +1,12 @@
+{% extend "layouts/page.html" %}
+{% block title %}{% translate "feeds.folders.new_title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "feeds.folders.new_heading" %}{% endblock %}
+{% block page_content %}
+<section class="app-section">
+  <form method="post" action="{% url 'folder_new' %}" class="app-form">
+    {% csrf_input %}
+    {% include "accounts/_field.html" with field=schema.name, label="feeds.folders.name", type="text", autocomplete="off", hint=nil %}
+    <button type="submit" class="button">{% translate "feeds.folders.create" %}</button>
+  </form>
+</section>
+{% endblock %}

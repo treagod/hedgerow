@@ -39,7 +39,12 @@ describe "Templates (ADR-0017)" do
     Accounts::Invitation.issue(admin)
     anonymous = Browser.new
     signed_in = Browser.new.sign_in_as(admin)
+    gone = SpecFeeds.subscribe(admin, SpecFeeds.feed(active: false, last_error: "gone", last_fetched_at: Time.utc))
+    folder = Feeds::Folder.create!(user: admin, name: "News")
     pages = [
+      signed_in.get("/feeds/new"), signed_in.post("/feeds/new", {"url" => ""}), signed_in.get("/feeds/#{gone.pk}/edit"),
+      signed_in.get("/folders/new"), signed_in.get("/folders/#{folder.pk}/edit"), signed_in.get("/opml"),
+      signed_in.post("/opml/import"),
       anonymous.get("/sign-in"), anonymous.get("/sign-up"),
       anonymous.sign_in("admin@example.test", "wrong password!"),
       signed_in.get("/settings"), signed_in.get("/admin/users"), signed_in.get("/admin/invitations"),

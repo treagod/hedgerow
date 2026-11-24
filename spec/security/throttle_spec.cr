@@ -36,6 +36,8 @@ describe "Rate limits (ADR-0017)" do
       "sign_up_address" => {5, 10.minutes},
       "password_user" => {5, 15.minutes}, "password_address" => {5, 15.minutes},
       "delete_account_user" => {5, 15.minutes}, "delete_account_address" => {5, 15.minutes},
+      "feed_new_user" => {30, 10.minutes}, "feed_new_address" => {30, 10.minutes},
+      "opml_import_user" => {30, 10.minutes}, "opml_import_address" => {30, 10.minutes},
       "image_user" => {600, 1.minute}, "image_address" => {600, 1.minute},
     })
     rules.all?(&.strategy.==(MartenThrottle::StrategyName::SlidingWindow)).should be_true
@@ -88,6 +90,29 @@ describe "Rate limits (ADR-0017)" do
     it "limits #{path} to 5 per 15 minutes per address, for any user" do
       SpecAccounts.create_user("admin@example.test", admin: true)
       expect_limit(6) do |i|
+        Browser.new.sign_in_as(SpecAccounts.create_user("user#{i}@example.test")).post(path, data)
+      end
+    end
+  end
+
+  # Both can cause outbound requests; invalid input answers 422 without one.
+  {"/feeds/new" => {"url" => "ftp://example.test/feed"}, "/opml/import" => {} of String => String}.each do |path, data|
+    it "limits #{path} to 30 per 10 minutes per user, from any address" do
+      SpecAccounts.create_user("admin@example.test", admin: true)
+      browser = Browser.new.sign_in_as(SpecAccounts.create_user("user@example.test"))
+      expect_limit(31) do |i|
+        browser.peer = "203.0.113.#{i + 1}"
+        browser.post(path, data)
+      end
+
+      other = Browser.new.sign_in_as(SpecAccounts.create_user("other@example.test"))
+      other.peer = "203.0.113.50"
+      throttled?(other.post(path, data)).should be_false
+    end
+
+    it "limits #{path} to 30 per 10 minutes per address, for any user" do
+      SpecAccounts.create_user("admin@example.test", admin: true)
+      expect_limit(31) do |i|
         Browser.new.sign_in_as(SpecAccounts.create_user("user#{i}@example.test")).post(path, data)
       end
     end

@@ -5,6 +5,8 @@ require "../src/cli"
 require "marten/spec"
 require "./support/accounts"
 require "./support/browser"
+require "./support/feeds"
+require "./support/interleave"
 
 module Marten::Spec
   def self.setup_databases
@@ -27,4 +29,5 @@ Spec.before_each do
   Fetching::SafeHTTP.resolver = ->(host : String) { [] of String }
   Fetching::SafeHTTP.dialer = Fetching::SafeHTTP::DIALER
   Fetching::Sanitizer.after_pass2_for_specs!(nil)
+  Hedgerow::Checkpoint.hook_for_specs!(nil)
 end

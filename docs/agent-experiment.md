@@ -21,6 +21,8 @@ happened.
 | Fixes from that review | Claude Code, `claude-opus-5-5`, session `520f23f7` | Fixed the findings, re-ran the gate |
 | Implementation agent, Phase 1.2 | Claude Code, `claude-opus-5-5`, session `d90db6f1` (effort not recorded in the transcript; `xhigh` was recommended) | Prompt written by the coordinating Claude session; two Explore subagents and one web-fetch subagent; also applied the review fixes |
 | Reviewer, Phase 1.2 | Codex, `gpt-6.2-sol`, effort high, session `01a20836` | Read-only review; ran the gate from a temporary copy |
+| Implementation agent, Phase 1.3 | Claude Code, `claude-opus-5-5`, session `dbc9b5a7` (effort not recorded) | No subagents; also applied the review fixes |
+| Reviewers, Phase 1.3 | Codex: `gpt-6.2-sol` effort high (session `01a209fe-1574`, gate review) and `gpt-6.2-astra` effort high (session `01a209fe-59be`, architecture and framework use), run in parallel | Both read-only |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -34,6 +36,7 @@ happened.
 | Phase 1.1 Accounts and web security | Claude Code, `claude-opus-5-5` | 06:37:58–08:07:57 CET, 2026-11-20 | 278,578 main session + 70,366 across three subagents | 3 from the phase prompt onward | Delivered Crystal specs and smoke passed. Review found defects in logging, sessions, invitation claims and admin changes. |
 | Architectural review (Phases 1.0–1.1) | Codex `gpt-6.2-astra` (review), Claude Code `claude-opus-5-5` (fixes) | review session open 15:05–21:15 CET, 2026-11-20 (wall clock, not working time); follow-up 19:02–19:05 and fixes 19:06–19:34 CET, 2026-11-21 | review 7,051 + follow-up 2,385; fixes 62,633 | review 1, follow-up 2, fixes 1 | 7 findings (1 high, 4 medium, 2 low), all fixed; gate passed; one commit, "Fix findings from architectural review of Phases 1.0-1.1" |
 | Phase 1.2 Fetching core | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` (review) | build 10:25–12:35 CET with a 66-minute usage-limit pause; review 12:42–12:51; fixes 14:12–14:55 CET, 2026-11-23 | build 267,354 + 80,747 across three subagents; review 20,866; fixes 82,016 | build 2 (prompt, one round of two questions), review 1, fixes 2 | Gate passed as delivered; review found 14 (2 high, 6 medium, 6 low); 12 fixed, 1 rejected by the owner, 1 left to the owner |
+| Phase 1.3 Feeds, subscriptions, worker | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews) | build 19:32–20:57 CET; reviews 20:59–21:17 (Sol) and 21:00–21:03 (Astra); fixes 21:17–22:40 CET, 2026-11-23 | build 251,191; Sol 36,292; Astra 5,557; fixes 206,227 | build 3 (prompt, plan approval, one question); fixes 3 (prompt, plan approval, one round of four questions) | Gate passed as delivered; Sol 12 + 6 low gate gaps, Astra 14; Opus merged them into 25 items: most fixed, a few rejected or documented by the owner's decision |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -416,3 +419,62 @@ afterwards, two by the owner's decision (ADR-0008 cap, ADR-0011 buffering) and o
 
 **Resolved by the owner (2026-11-23):** all three ADRs were corrected to match the code, each with
 a dated correction note *(verified: ADR diffs in the Phase 1.2 commit)*.
+
+## Phase 1.3: Feeds, subscriptions and the worker (Claude Opus 5.5, reviews GPT 6.2 Sol and Astra)
+
+**Timeline.** The phase prompt arrived at 19:32 CET on 2026-11-23; the owner approved the plan at
+19:46; the build report came at 20:57. One owner question in between ("Do Marten CLI commands
+really need translations?"), and one compaction. The two reviews ran in parallel: Sol 20:59–21:17,
+Astra 21:00–21:03. Both reports went to Opus in one message at 21:17; it planned, asked four
+questions, had the fix plan approved at 21:31 and reported at 22:40 CET *(verified: Claude Code
+transcript `dbc9b5a7`, Codex transcripts `01a209fe-1574` and `01a209fe-59be`)*.
+
+**Tokens.** Build 251,191 output tokens, fixes 206,227, no subagents. Sol 36,292 (18,995
+reasoning), Astra 5,557 (315 reasoning) *(verified: summed by assistant message ID; Codex
+`token_count` events)*.
+
+**As delivered.** The gate passed: 367 + 367 examples, Playwright 135 + 30; smoke passed, image
+114 MB. Sol's rerun from a temporary copy reproduced the counts *(verified: PLAN gate record, Sol
+report)*.
+
+**Reviews.** Sol: 3 high, 9 medium and six groups of low findings and gate gaps; verdict "still
+open". Astra: 2 high, 10 medium, 2 low *(verified: Codex transcripts)*. Overlap: both found the
+same two high findings (cleanup deleting a row starred between select and delete; on PostgreSQL,
+ingest racing subscribe or unsubscribe), per-host serialization ending at the process boundary,
+the HTTP→HTTPS permanent redirect that keeps the `url_key`, and cleanup stopping after one batch.
+Only Sol found the per-user limit race (third high), the stale-lease write, the gone-feed snapshot,
+the conditional-GET loss, the UTF-16 OPML entity bypass, OPML walker and empty-folder gaps, and the
+weak gate specs. Only Astra found the 3,600-feeds-per-30-minutes ceiling, per-entry inserts
+(`bulk_create` exists), the `resanitize` overwrite, the content hash missing the base URL, lost
+OPML names on a fresh instance, the missing graceful stop, the 1.4 index, and the add-feed handler
+re-implementing `Marten::Handlers::Schema`.
+
+**Owner decisions during the fixes** *(verified: `AskUserQuestion` answers)*: document the
+per-host limit across processes (no host lease); keep ADR-0007's throughput and document it;
+an OPML file naming a gone feed subscribes and gets the "Try again" treatment; CLI output of
+`worker`, `vacuum` and `resanitize` stays English.
+
+**Fixes.** Opus merged both reports into 20 numbered findings plus the gate gaps. Fixed: all three
+high (row locks `lock_feed`/`lock_user` with a fixed lock order; filters re-applied on each delete
+batch; limits rechecked under the user's lock) and most medium and low ones. Documented instead of
+fixed, by the owner's decision: M4, M5. Rejected with reasons: the OPML due-row case in M6 (ADR-0007
+forbids a row before the inline fetch), the 1.4 index (no queries to plan against yet; noted for
+1.4), and four gate-gap suggestions (raw portable `COUNT` in a spec, `dialect_spec` naming SQLite on
+purpose, booting a web process for external mode, localized CLI output). Each fixed bug got a spec
+that failed on the old code; the three feed-writer races fail only on PostgreSQL, forced with
+`Hedgerow::Checkpoint` *(verified: fix report, PLAN gate record)*. The agent changed three existing
+specs and listed each; none loosened an assertion *(assessment, from the listed diffs)*.
+
+**Deviations recorded in PLAN** (folded into ADR-0007, 0008, 0014 and 0027 with dated correction notes after the owner's approval, 2026-11-24 *(verified: ADR diffs in the Phase 1.3 commit)*): back-off counting and jitter after the cap,
+percent-encoded `url_key`, OPML refusing any `<!DOCTYPE`, non-200 2xx as failure, the per-host and
+throughput limits, English CLI output, `Discovery::Error#kind`.
+
+**Gate after the fixes** *(verified: coordinator runs, 2026-11-24)*: `bin/test-all` passed
+(402 + 402 examples, SQLite 2 min 9 s, PostgreSQL 1 min 55 s; Playwright 135 + 30);
+`bin/smoke-container` passed (11 s from cached layers).
+
+*(assessment)* Two reviewers paid off in the largest phase. Astra spent a sixth of Sol's tokens and
+three minutes, found both data-loss races Sol found, and added findings Sol did not make: about
+performance and scale, and about framework features that already exist. Sol alone found the third
+high finding and almost all the weak gate specs. They overlap on the worst bugs and otherwise
+cover different ground.
