@@ -1,0 +1,22 @@
+require "../hedgerow/record_id_parameter" # `<id:pk>`, registered before the maps are drawn
+
+module Feeds
+  FEED_ROUTES = Marten::Routing::Map.draw do
+    path "/new", FeedNewHandler, name: "new"
+    path "/<id:pk>/edit", FeedEditHandler, name: "edit"
+    path "/<id:pk>/refresh", FeedRefreshHandler, name: "refresh"
+    path "/<id:pk>/unsubscribe", FeedUnsubscribeHandler, name: "unsubscribe"
+  end
+
+  FOLDER_ROUTES = Marten::Routing::Map.draw do
+    path "/new", FolderNewHandler, name: "new"
+    path "/<id:pk>/edit", FolderEditHandler, name: "edit"
+    path "/<id:pk>/delete", FolderDeleteHandler, name: "delete"
+  end
+
+  OPML_ROUTES = Marten::Routing::Map.draw do
+    path "", OpmlHandler, name: "index"
+    path "/import", OpmlImportHandler, name: "import"
+    path "/export", OpmlExportHandler, name: "export"
+  end
+end

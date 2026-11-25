@@ -3,7 +3,7 @@
 {% block page_heading %}{% translate "feeds.folders.new_heading" %}{% endblock %}
 {% block page_content %}
 <section class="app-section">
-  <form method="post" action="{% url 'folder_new' %}" class="app-form">
+  <form method="post" action="{% url 'folders:new' %}" class="app-form">
     {% csrf_input %}
     {% include "accounts/_field.html" with field=schema.name, label="feeds.folders.name", type="text", autocomplete="off", hint=nil %}
     <button type="submit" class="button">{% translate "feeds.folders.create" %}</button>

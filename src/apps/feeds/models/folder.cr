@@ -11,11 +11,7 @@ module Feeds
     field :updated_at, :date_time, auto_now: true
 
     db_unique_constraint :folders_user_name_uniq, field_names: [:user, :name]
-  end
-end
 
-module Feeds
-  class Folder
     # The folder *name* of *user* and whether this call created it; nil when it is new and the user
     # has MAX_FOLDERS already (ADR-0027).
     def self.find_or_create(user : Accounts::User, name : String, now : Time = Time.utc) : {Folder?, Bool}

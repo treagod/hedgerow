@@ -1,5 +1,16 @@
 require "../spec_helper"
 
+# Every route with its full name, the ones in included maps too (`feeds:edit`).
+private def path_rules(rules : Array(Marten::Routing::Rule::Base), prefix = "") : Array({String, Marten::Routing::Rule::Path})
+  rules.flat_map do |rule|
+    case rule
+    when Marten::Routing::Rule::Map  then path_rules(rule.map.rules, "#{prefix}#{rule.name}:")
+    when Marten::Routing::Rule::Path then [{"#{prefix}#{rule.name}", rule}]
+    else                                  [] of {String, Marten::Routing::Rule::Path}
+    end
+  end
+end
+
 describe "CSRF (ADR-0017)" do
   it "answers 403 on every unsafe route without a token" do
     admin = SpecAccounts.create_user("admin@example.test", admin: true)
@@ -10,23 +21,23 @@ describe "CSRF (ADR-0017)" do
 
     routes = {
       "sign_in" => "/sign-in", "sign_up" => "/sign-up", "sign_out" => "/sign-out",
-      "settings_theme" => "/settings/theme", "settings_locale" => "/settings/locale",
-      "settings_time_zone" => "/settings/time-zone", "settings_password" => "/settings/password",
-      "settings_delete_account" => "/settings/delete-account",
-      "admin_user_admin" => "/admin/users/#{member.pk}/admin", "admin_user_delete" => "/admin/users/#{member.pk}/delete",
-      "admin_invitations" => "/admin/invitations",
-      "admin_invitation_revoke" => "/admin/invitations/#{invitation.pk}/revoke",
-      "feed_new" => "/feeds/new", "feed_edit" => "/feeds/#{subscription.pk}/edit",
-      "feed_refresh" => "/feeds/#{subscription.pk}/refresh", "feed_unsubscribe" => "/feeds/#{subscription.pk}/unsubscribe",
-      "folder_new" => "/folders/new", "folder_edit" => "/folders/#{folder.pk}/edit",
-      "folder_delete" => "/folders/#{folder.pk}/delete", "opml_import" => "/opml/import",
+      "settings:theme" => "/settings/theme", "settings:locale" => "/settings/locale",
+      "settings:time_zone" => "/settings/time-zone", "settings:password" => "/settings/password",
+      "settings:delete_account" => "/settings/delete-account",
+      "admin:user_admin" => "/admin/users/#{member.pk}/admin", "admin:user_delete" => "/admin/users/#{member.pk}/delete",
+      "admin:invitations" => "/admin/invitations",
+      "admin:invitation_revoke" => "/admin/invitations/#{invitation.pk}/revoke",
+      "feeds:new" => "/feeds/new", "feeds:edit" => "/feeds/#{subscription.pk}/edit",
+      "feeds:refresh" => "/feeds/#{subscription.pk}/refresh", "feeds:unsubscribe" => "/feeds/#{subscription.pk}/unsubscribe",
+      "folders:new" => "/folders/new", "folders:edit" => "/folders/#{folder.pk}/edit",
+      "folders:delete" => "/folders/#{folder.pk}/delete", "opml:import" => "/opml/import",
     }
-    unsafe = Marten.routes.rules.select(Marten::Routing::Rule::Path).reject(&.name.==("assets")).select do |rule|
+    unsafe = path_rules(Marten.routes.rules).reject(&.[0].==("assets")).select do |_, rule|
       methods = rule.handler.http_method_names - %w(GET HEAD OPTIONS QUERY TRACE)
       methods.should eq(["POST"]) unless methods.empty?
       !methods.empty?
     end
-    unsafe.map(&.name).sort.should eq routes.keys.sort
+    unsafe.map(&.[0]).sort.should eq routes.keys.sort
 
     routes.each_value do |path|
       browser = Browser.new(csrf: true).sign_in_as(admin)

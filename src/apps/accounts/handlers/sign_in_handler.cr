@@ -3,7 +3,7 @@ module Accounts
     http_method_names :get, :post # the generic handler also answers PUT
     schema SignInSchema
     template_name "accounts/sign_in.html"
-    success_route_name "settings" # Phase 1.4: the reading view
+    success_route_name "settings:index" # Phase 1.4: the reading view
 
     before_render :add_page_context
 

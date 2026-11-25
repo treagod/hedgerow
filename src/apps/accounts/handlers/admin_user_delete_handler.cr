@@ -8,9 +8,9 @@ module Accounts
       if target.nil? || target.pk == Accounts.current_user(request).try(&.pk)
         raise Marten::HTTP::Errors::NotFound.new("Not found")
       end
-      return redirect("#{reverse("admin_users")}?error=last_admin") unless DeleteUser.call(target)
+      return redirect("#{reverse("admin:users")}?error=last_admin") unless DeleteUser.call(target)
 
-      redirect(reverse("admin_users"))
+      redirect(reverse("admin:users"))
     end
   end
 end

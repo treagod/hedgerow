@@ -4,7 +4,7 @@
 {% block page_content %}
 <section class="app-section">
   {# A choice is answered with 200, which Turbo Drive does not render for a form: plain submit. #}
-  <form method="post" action="{% url 'feed_new' %}" class="app-form" data-turbo="false">
+  <form method="post" action="{% url 'feeds:new' %}" class="app-form" data-turbo="false">
     {% csrf_input %}
     {% if any_choices %}
     <fieldset class="app-choices">
@@ -22,7 +22,7 @@
   </form>
 </section>
 <ul class="app-link-list">
-  <li><a href="{% url 'opml' %}">{% translate "feeds.opml.title" %}</a></li>
-  <li><a href="{% url 'folder_new' %}">{% translate "feeds.folders.new_title" %}</a></li>
+  <li><a href="{% url 'opml:index' %}">{% translate "feeds.opml.title" %}</a></li>
+  <li><a href="{% url 'folders:new' %}">{% translate "feeds.folders.new_title" %}</a></li>
 </ul>
 {% endblock %}

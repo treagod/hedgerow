@@ -5,7 +5,7 @@
 {% if saved %}<p class="app-notice" role="status">{% translate "feeds.folders.saved" %}</p>{% endif %}
 <section class="app-section" aria-labelledby="rename-heading">
   <h2 class="app-section-heading" id="rename-heading">{% translate "feeds.folders.rename_heading" %}</h2>
-  <form method="post" action="{% url 'folder_edit' id: folder.pk %}" class="app-form">
+  <form method="post" action="{% url 'folders:edit' id: folder.pk %}" class="app-form">
     {% csrf_input %}
     <div class="app-field">
       <label for="name">{% translate "feeds.folders.name" %}</label>
@@ -17,7 +17,7 @@
 </section>
 <section class="app-section app-section-danger" aria-labelledby="delete-folder-heading">
   <h2 class="app-section-heading" id="delete-folder-heading">{% translate "feeds.folders.delete_heading" %}</h2>
-  <form method="post" action="{% url 'folder_delete' id: folder.pk %}" class="app-form">
+  <form method="post" action="{% url 'folders:delete' id: folder.pk %}" class="app-form">
     {% csrf_input %}
     <p class="app-section-text">{% translate "feeds.folders.delete_body" %}</p>
     <button type="button" class="button app-button-danger" popovertarget="delete-folder-confirm">{% translate "feeds.folders.delete" %}</button>

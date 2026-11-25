@@ -6,7 +6,7 @@
 
 <section class="app-section" aria-labelledby="theme-heading">
   <h2 class="app-section-heading" id="theme-heading">{% translate "accounts.settings.theme.heading" %}</h2>
-  <form method="post" action="{% url 'settings_theme' %}" class="app-form">
+  <form method="post" action="{% url 'settings:theme' %}" class="app-form">
     {% csrf_input %}
     <fieldset class="app-segmented"{% if theme_schema.theme.errored? %} aria-describedby="theme-error"{% endif %}>
       <legend class="app-visually-hidden">{% translate "accounts.settings.theme.heading" %}</legend>
@@ -21,7 +21,7 @@
 
 <section class="app-section" aria-labelledby="locale-heading">
   <h2 class="app-section-heading" id="locale-heading">{% translate "accounts.settings.locale.heading" %}</h2>
-  <form method="post" action="{% url 'settings_locale' %}" class="app-form">
+  <form method="post" action="{% url 'settings:locale' %}" class="app-form">
     {% csrf_input %}
     <div class="app-field">
       <label for="locale" class="app-visually-hidden">{% translate "accounts.settings.locale.heading" %}</label>
@@ -38,7 +38,7 @@
 
 <section class="app-section" aria-labelledby="time-zone-heading">
   <h2 class="app-section-heading" id="time-zone-heading">{% translate "accounts.settings.time_zone.heading" %}</h2>
-  <form method="post" action="{% url 'settings_time_zone' %}" class="app-form">
+  <form method="post" action="{% url 'settings:time_zone' %}" class="app-form">
     {% csrf_input %}
     <div class="app-field">
       <label for="time_zone" class="app-visually-hidden">{% translate "accounts.settings.time_zone.heading" %}</label>
@@ -54,7 +54,7 @@
 
 <section class="app-section" aria-labelledby="password-heading">
   <h2 class="app-section-heading" id="password-heading">{% translate "accounts.settings.password.heading" %}</h2>
-  <form method="post" action="{% url 'settings_password' %}" class="app-form">
+  <form method="post" action="{% url 'settings:password' %}" class="app-form">
     {% csrf_input %}
     <p class="app-section-text">{% translate "accounts.settings.password.note" %}</p>
     {% include "accounts/_field.html" with field=password_schema.current_password, label="accounts.settings.password.current", type="password", autocomplete="current-password", hint=nil %}
@@ -67,8 +67,8 @@
   <h2 class="app-section-heading" id="data-heading">{% translate "accounts.settings.data.heading" %}</h2>
   <p class="app-section-text">{% translate "accounts.settings.data.body" %}</p>
   <ul class="app-link-list">
-    <li><a href="{% url 'opml_export' %}" data-turbo="false" download>{% translate "accounts.settings.data.export" %}</a></li>
-    <li><a href="{% url 'opml' %}">{% translate "accounts.settings.data.opml" %}</a></li>
+    <li><a href="{% url 'opml:export' %}" data-turbo="false" download>{% translate "accounts.settings.data.export" %}</a></li>
+    <li><a href="{% url 'opml:index' %}">{% translate "accounts.settings.data.opml" %}</a></li>
   </ul>
 </section>
 
@@ -76,8 +76,8 @@
 <section class="app-section" aria-labelledby="admin-heading">
   <h2 class="app-section-heading" id="admin-heading">{% translate "accounts.settings.admin_heading" %}</h2>
   <ul class="app-link-list">
-    <li><a href="{% url 'admin_users' %}">{% translate "accounts.admin.users.title" %}</a></li>
-    <li><a href="{% url 'admin_invitations' %}">{% translate "accounts.admin.invitations.title" %}</a></li>
+    <li><a href="{% url 'admin:users' %}">{% translate "accounts.admin.users.title" %}</a></li>
+    <li><a href="{% url 'admin:invitations' %}">{% translate "accounts.admin.invitations.title" %}</a></li>
   </ul>
 </section>
 {% endif %}
@@ -87,7 +87,7 @@
   {% if last_admin %}
   <p class="app-notice" role="status">{% translate "accounts.settings.delete.last_admin" %}</p>
   {% else %}
-  <form method="post" action="{% url 'settings_delete_account' %}" class="app-form">
+  <form method="post" action="{% url 'settings:delete_account' %}" class="app-form">
     {% csrf_input %}
     <p class="app-section-text">{% translate "accounts.settings.delete.body" %}</p>
     {% include "accounts/_field.html" with field=delete_schema.password, label="accounts.password", type="password", autocomplete="current-password", hint=nil %}

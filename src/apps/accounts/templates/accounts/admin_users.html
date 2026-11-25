@@ -19,7 +19,7 @@
         <td>{{ member.email }}{% if member.pk == user.pk %} {% translate "accounts.admin.users.you" %}{% endif %}</td>
         <td>{% if member.admin %}{% translate "accounts.admin.users.admin" %}{% else %}{% translate "accounts.admin.users.member" %}{% endif %}</td>
         <td class="app-table-actions">
-          <form method="post" action="{% url 'admin_user_admin' id: member.pk %}">
+          <form method="post" action="{% url 'admin:user_admin' id: member.pk %}">
             {% csrf_input %}
             {% if member.admin %}
             <input type="hidden" name="admin" value="false">
@@ -30,7 +30,7 @@
             {% endif %}
           </form>
           {% if member.pk != user.pk %}
-          <form method="post" action="{% url 'admin_user_delete' id: member.pk %}">
+          <form method="post" action="{% url 'admin:user_delete' id: member.pk %}">
             {% csrf_input %}
             <button type="button" class="button app-button-danger" popovertarget="delete-user-{{ member.pk }}">{% translate "accounts.admin.users.delete" %}</button>
             <div id="delete-user-{{ member.pk }}" class="app-popover" popover>

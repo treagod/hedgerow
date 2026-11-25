@@ -1,7 +1,7 @@
 module Accounts
-  THEMES       = %w(system light dark)
-  LOCALES      = %w(en de)
-  THEME_COOKIE = "hedgerow_theme"
+  THEMES          = %w(system light dark)
+  LOCALES         = %w(en de)
+  THEME_COOKIE    = "hedgerow_theme"
   ADMIN_PAGE_SIZE = 50
 
   # The `?page=` page of an admin list; *records* must have a total order. A missing or unparsable
@@ -13,6 +13,13 @@ module Accounts
 
   def self.current_user(request : Marten::HTTP::Request) : User?
     request.user.as?(User)
+  end
+
+  # For handlers behind RequireSignIn (ADR-0004), which sends everyone else away first.
+  module SignedIn
+    private def user : User
+      request.user!.as(User)
+    end
   end
 
   # True once `bin/manage create_admin` has run (ADR-0004).

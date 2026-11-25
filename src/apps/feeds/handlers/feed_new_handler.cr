@@ -2,6 +2,7 @@ module Feeds
   # Adds a feed by site or feed URL (ADR-0027). The fetch happens in this request; when discovery
   # finds several feeds, the page offers them as a choice and posts the chosen URL back here.
   class FeedNewHandler < Marten::Handlers::Schema
+    include Accounts::SignedIn
     http_method_names :get, :post
     schema FeedSchema
     template_name "feeds/new.html"
@@ -11,7 +12,6 @@ module Feeds
     @choices = [] of Hash(String, String)
 
     def process_valid_schema
-      user = Accounts.current_user(request).not_nil! # the route requires a signed-in user
       case result = Subscribe.call(user, schema.url!)
       in Subscription
         redirect("/feeds/#{result.pk}")

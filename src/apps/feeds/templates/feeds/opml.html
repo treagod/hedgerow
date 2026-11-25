@@ -13,7 +13,7 @@
 <section class="app-section" aria-labelledby="import-heading">
   <h2 class="app-section-heading" id="import-heading">{% translate "feeds.opml.import_heading" %}</h2>
   {# The report is answered with 200, which Turbo Drive does not render for a form: plain submit. #}
-  <form method="post" action="{% url 'opml_import' %}" enctype="multipart/form-data" class="app-form" data-turbo="false">
+  <form method="post" action="{% url 'opml:import' %}" enctype="multipart/form-data" class="app-form" data-turbo="false">
     {% csrf_input %}
     <p class="app-section-text">{% translate "feeds.opml.import_body" %}</p>
     <div class="app-field">
@@ -28,7 +28,7 @@
   <h2 class="app-section-heading" id="export-heading">{% translate "feeds.opml.export_heading" %}</h2>
   <div class="app-form">
     <p class="app-section-text">{% translate "feeds.opml.export_body" %}</p>
-    <a class="button button-secondary" href="{% url 'opml_export' %}" data-turbo="false" download>{% translate "feeds.opml.export" %}</a>
+    <a class="button button-secondary" href="{% url 'opml:export' %}" data-turbo="false" download>{% translate "feeds.opml.export" %}</a>
   </div>
 </section>
 {% endblock %}

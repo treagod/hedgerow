@@ -4,7 +4,7 @@ module Accounts
 
     def post
       Invitation.filter(pk: params["id"]).delete
-      redirect(reverse("admin_invitations"))
+      redirect(reverse("admin:invitations"))
     end
   end
 end

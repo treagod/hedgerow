@@ -1,11 +1,8 @@
 require "./settings_page"
 
 module Accounts
-  class SettingsHandler < SettingsPage
+  class SettingsHandler < Marten::Handlers::Template
+    include SettingsPage
     http_method_names :get
-
-    def get
-      render_page
-    end
   end
 end

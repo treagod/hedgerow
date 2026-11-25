@@ -1,5 +1,5 @@
 <nav class="app-tabs">
-  <a href="{% url 'admin_users' %}"{% if admin_page == "users" %} aria-current="page"{% endif %}>{% translate "accounts.admin.users.title" %}</a>
-  <a href="{% url 'admin_invitations' %}"{% if admin_page == "invitations" %} aria-current="page"{% endif %}>{% translate "accounts.admin.invitations.title" %}</a>
-  <a href="{% url 'settings' %}">{% translate "accounts.settings.title" %}</a>
+  <a href="{% url 'admin:users' %}"{% if admin_page == "users" %} aria-current="page"{% endif %}>{% translate "accounts.admin.users.title" %}</a>
+  <a href="{% url 'admin:invitations' %}"{% if admin_page == "invitations" %} aria-current="page"{% endif %}>{% translate "accounts.admin.invitations.title" %}</a>
+  <a href="{% url 'settings:index' %}">{% translate "accounts.settings.title" %}</a>
 </nav>

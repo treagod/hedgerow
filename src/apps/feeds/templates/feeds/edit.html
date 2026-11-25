@@ -7,7 +7,7 @@
 {% if gone_since %}
 <div class="app-notice app-notice-error" role="alert">
   <p>{% translate "feeds.edit.gone" date: gone_since %}</p>
-  <form method="post" action="{% url 'feed_refresh' id: subscription.pk %}">
+  <form method="post" action="{% url 'feeds:refresh' id: subscription.pk %}">
     {% csrf_input %}
     <button type="submit" class="button button-secondary">{% translate "feeds.edit.try_again" %}</button>
   </form>
@@ -16,7 +16,7 @@
 
 <section class="app-section" aria-labelledby="subscription-heading">
   <h2 class="app-section-heading" id="subscription-heading">{% translate "feeds.edit.subscription_heading" %}</h2>
-  <form method="post" action="{% url 'feed_edit' id: subscription.pk %}" class="app-form">
+  <form method="post" action="{% url 'feeds:edit' id: subscription.pk %}" class="app-form">
     {% csrf_input %}
     <div class="app-field">
       <label for="title">{% translate "feeds.edit.name" %}</label>
@@ -49,7 +49,7 @@
     {% endif %}
   </dl>
   {% unless gone_since %}
-  <form method="post" action="{% url 'feed_refresh' id: subscription.pk %}">
+  <form method="post" action="{% url 'feeds:refresh' id: subscription.pk %}">
     {% csrf_input %}
     <button type="submit" class="button button-secondary">{% translate "feeds.edit.refresh" %}</button>
   </form>
@@ -58,7 +58,7 @@
 
 <section class="app-section app-section-danger" aria-labelledby="unsubscribe-heading">
   <h2 class="app-section-heading" id="unsubscribe-heading">{% translate "feeds.edit.unsubscribe_heading" %}</h2>
-  <form method="post" action="{% url 'feed_unsubscribe' id: subscription.pk %}" class="app-form">
+  <form method="post" action="{% url 'feeds:unsubscribe' id: subscription.pk %}" class="app-form">
     {% csrf_input %}
     <p class="app-section-text">{% translate "feeds.edit.unsubscribe_body" %}</p>
     <button type="button" class="button app-button-danger" popovertarget="unsubscribe-confirm">{% translate "feeds.edit.unsubscribe" %}</button>

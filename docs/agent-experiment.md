@@ -478,3 +478,36 @@ three minutes, found both data-loss races Sol found, and added findings Sol did 
 performance and scale, and about framework features that already exist. Sol alone found the third
 high finding and almost all the weak gate specs. They overlap on the worst bugs and otherwise
 cover different ground.
+
+### Owner's review before Phase 1.4 (fixes by Claude Opus 5.5)
+
+On 2026-11-25 the owner read the Phase 1.3 code and sent five points to the same Claude Code
+session (`dbc9b5a7`) at 08:13 CET: use Marten's included routes for the feed paths and look for
+other places to apply them; `feed_edit_handler.cr` fits the Schema handler better; one handler per
+file (`feed_edit_handler.cr` and `folder_handlers.cr` held three each); could the `Feeds::Page`
+base become a template or schema handler; `Page#user` used `not_nil!` although marten_auth has a
+sign-in concern; and why `Feeds::Folder` was reopened in its own file *(verified: transcript)*.
+Opus asked two questions: the owner extended the change to the Phase 1.1 settings handlers and
+chose the `RequireSignIn` middleware plus a small `Accounts::SignedIn` concern for a typed `user`
+(Hedgerow has no generated auth app, so marten_auth's handler concern is not there). It finished
+at 08:50 CET, 72,287 output tokens *(verified: transcript)*.
+
+- Routes in one map per path prefix (`Feeds::FEED_ROUTES`, `FOLDER_ROUTES`, `OPML_ROUTES`,
+  `Accounts::SETTINGS_ROUTES`, `ADMIN_ROUTES`), names now `feeds:edit`, `settings:theme`;
+  `csrf_spec` walks the included maps.
+- Feed and folder handlers on `RecordUpdate`, `RecordDelete`, `RecordRetrieving` and `Schema`, one
+  per file, with `queryset user.subscriptions…` / `user.folders` and `lookup_param :id`, so a
+  foreign id stays a 404. `Feeds::Page` deleted; `Accounts::SettingsPage` became a module the
+  settings `Schema` handlers include. `Folder` is one class definition.
+
+The coordinator checked the diff against the old handlers: no stale route names, throttles keyed
+by path, the same user scoping, and Marten's string field still strips input (`strip: true` by
+default), so dropping the explicit `.strip` changes nothing *(verified: source)*.
+
+**Gate** *(verified: coordinator runs, 2026-11-25)*: `bin/test-all` passed (402 + 402, SQLite
+2 min 15 s, PostgreSQL 1 min 58 s; Playwright 135 + 30); `bin/smoke-container` passed.
+
+*(assessment)* As after Phase 1.1, the owner's reading found framework features two agent reviews
+had missed or only partly named (Astra had flagged one handler re-implementing `Schema`). Agents
+here default to hand-written handlers; telling the 1.4 builder to use Marten's generic handlers
+and included routes up front should save a round.

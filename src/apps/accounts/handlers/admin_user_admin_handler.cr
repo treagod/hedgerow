@@ -15,11 +15,11 @@ module Accounts
       if admin
         users.update(admin: true, updated_at: Time.utc)
       elsif !target.without_removing_last_admin { users.update(admin: false, updated_at: Time.utc) }
-        return redirect("#{reverse("admin_users")}?error=last_admin")
+        return redirect("#{reverse("admin:users")}?error=last_admin")
       end
-      return redirect(reverse("settings")) if !admin && target.pk == Accounts.current_user(request).try(&.pk)
+      return redirect(reverse("settings:index")) if !admin && target.pk == Accounts.current_user(request).try(&.pk)
 
-      redirect(reverse("admin_users"))
+      redirect(reverse("admin:users"))
     end
   end
 end

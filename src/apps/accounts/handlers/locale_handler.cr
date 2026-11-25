@@ -1,15 +1,15 @@
 require "./settings_page"
 
 module Accounts
-  class LocaleHandler < SettingsPage
+  class LocaleHandler < Marten::Handlers::Schema
+    include SettingsPage
     http_method_names :post
+    schema LocaleSchema
+    schema_context_name :locale_schema
 
-    def post
-      schema = LocaleSchema.new(request.data)
-      return render_page(422, locale_schema: schema) unless schema.valid?
-
+    def process_valid_schema
       User.filter(pk: user.pk).update(locale: schema.locale.presence, updated_at: Time.utc)
-      saved
+      super
     end
   end
 end

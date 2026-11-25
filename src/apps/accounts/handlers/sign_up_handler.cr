@@ -33,7 +33,7 @@ module Accounts
       return render_page(schema, "invite_invalid", 403) unless created
 
       Accounts.sign_in(request, new_user)
-      redirect(reverse("settings")) # Phase 1.4: the reading view
+      redirect(reverse("settings:index")) # Phase 1.4: the reading view
     end
 
     private def closed_reason(token : String?, invitation : Invitation?) : String?
