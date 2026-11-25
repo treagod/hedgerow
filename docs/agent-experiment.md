@@ -511,3 +511,16 @@ default), so dropping the explicit `.strip` changes nothing *(verified: source)*
 had missed or only partly named (Astra had flagged one handler re-implementing `Schema`). Agents
 here default to hand-written handlers; telling the 1.4 builder to use Marten's generic handlers
 and included routes up front should save a round.
+
+**Follow-up** (same session, 08:56–09:08 CET, 4,571 output tokens *(verified: transcript)*): the
+owner noticed that `FeedRefreshHandler`, a plain `Marten::Handler`, mixed in
+`RecordRetrieving` for `model`, `queryset` and `lookup_param`. That module is the generic
+handlers' internal part. Opus changed it to look the subscription up through
+`user.subscriptions` and raise `NotFound`, as the admin handlers do. It also extended the PLAN
+note: generic handlers need `model` next to `queryset`. The coordinator confirmed in Marten's
+`record_retrieving.cr` that only the `model` macro defines `record` *(verified: source)*. Gate:
+`bin/test-all` passed (402 + 402; Playwright 135 + 30) *(verified: coordinator run,
+2026-11-25)*. Smoke was not rerun for this one-handler change.
+
+*(assessment)* The 08:13 refactor had introduced this, and the coordinator's check of that diff
+missed it. The owner's reading caught it.
