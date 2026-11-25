@@ -142,6 +142,66 @@ module Hedgerow
         indexes
       end
 
+      # Whether the plan of *sql* reads a whole table, for specs that check that list queries use an
+      # index (Phase 1.4). SQLite: a `SCAN` of a table. PostgreSQL: a `Seq Scan`, or no `Index Cond` on
+      # `user_id` (a walk over a whole index).
+      def self.full_scan?(sql : String, args : Array, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        text = plan(sql, args, conn)
+        if conn.is_a?(Marten::DB::Connection::SQLite)
+          # A `SCAN` of a co-routine reads a subquery's rows (Marten's COUNT wraps one), not a table.
+          coroutines = text.lines.compact_map(&.lchop?("CO-ROUTINE "))
+          return text.lines.any? { |step| step.lchop?("SCAN ").try { |name| !coroutines.includes?(name.split(' ').first) } }
+        end
+        text.includes?("Seq Scan") || !text.matches?(/Index Cond: .*user_id/)
+      end
+
+      # Whether the plan of *sql* seeks into an index of `user_entries` with `<column> <op> ?` (`<` or
+      # `>`, a cursor), instead of walking the user's rows up to it (Phase 1.4 specs).
+      def self.seeks?(sql : String, args : Array, column : String, op : Char, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        text = plan(sql, args, conn)
+        if conn.is_a?(Marten::DB::Connection::SQLite)
+          text.each_line.any?(&.matches?(/\ASEARCH user_entries USING .*\(.*\b#{column}#{Regex.escape(op.to_s)}\?/))
+        else
+          text.matches?(/Index Cond: .*\b#{column}(, \w+\))? #{Regex.escape(op.to_s)} /)
+        end
+      end
+
+      # Whether the plan of *sql* reads `user_entries` from an index alone, without its rows.
+      def self.index_only?(sql : String, args : Array, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+        text = plan(sql, args, conn)
+        if conn.is_a?(Marten::DB::Connection::SQLite)
+          steps = text.each_line.select(&.includes?(" user_entries ")).to_a
+          !steps.empty? && steps.all?(&.includes?("USING COVERING INDEX"))
+        else
+          text.includes?("Index Only Scan") && !text.includes?("Heap Scan")
+        end
+      end
+
+      # The plan of *sql*, one step per line: SQLite's `EXPLAIN QUERY PLAN` details, PostgreSQL's
+      # `EXPLAIN`. `?` placeholders are rewritten for PostgreSQL, which plans tiny spec tables with
+      # sequential or bitmap scans whatever the indexes, so it is asked with both turned off: what is
+      # left shows which index it can use and how far (`Index Cond`).
+      def self.plan(sql : String, args : Array, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : String
+        values = args.map(&.as(::DB::Any))
+        if conn.is_a?(Marten::DB::Connection::SQLite)
+          details = conn.open(&.query_all("EXPLAIN QUERY PLAN #{sql}", args: values, as: {Int64, Int64, Int64, String}))
+          return details.map(&.[3]).join('\n')
+        end
+
+        number = 0
+        sql = sql.gsub("?") { "$#{number += 1}" }
+        conn.open do |connection|
+          connection.exec("SET enable_seqscan = off")
+          connection.exec("SET enable_bitmapscan = off")
+          begin
+            connection.query_all("EXPLAIN #{sql}", args: values, as: String).join('\n')
+          ensure
+            connection.exec("RESET enable_seqscan")
+            connection.exec("RESET enable_bitmapscan")
+          end
+        end
+      end
+
       # Whether the database gives free pages back incrementally (SQLite `auto_vacuum = 2`).
       def self.incremental?(conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
         return true unless conn.is_a?(Marten::DB::Connection::SQLite)

@@ -33,6 +33,34 @@ describe "Settings (ADR-0013, 0014, 0026)" do
     user.reload.theme.should eq "dark"
   end
 
+  it "returns to the page the sidebar's theme form sits on, but only to a local path" do
+    user = SpecAccounts.create_user("user@example.test")
+    browser = Browser.new.sign_in_as(user)
+    response = browser.post("/settings/theme", {"theme" => "dark", "next" => "/feeds/3/entries/9?show=all"})
+    response.headers["Location"].should eq "/feeds/3/entries/9?show=all"
+    {"//evil.example/", "https://evil.example/", "/\\evil.example", "unread", "/a\nb"}.each do |target|
+      response = browser.post("/settings/theme", {"theme" => "light", "next" => target})
+      response.headers["Location"].should eq "/settings?saved=1"
+    end
+  end
+
+  it "renders in the shell with the sidebar; the theme switch is one submit button per theme" do
+    user = SpecAccounts.create_user("user@example.test", theme: "dark")
+    browser = Browser.new.sign_in_as(user)
+    page = browser.get("/settings").content
+    page.should contain(%(<turbo-frame id="sidebar"))
+    page.should contain(%(href="/settings" aria-current="page"))
+    page.should contain(%(<input type="hidden" name="next" value="/settings">))
+    page.should contain(%(name="theme" value="dark" aria-pressed="true"))
+    page.should contain(%(name="theme" value="light" aria-pressed="false"))
+    page.should contain(%(href="/opml/export"))
+
+    # A form re-rendered after a POST is no page to return to (its URL only takes POST).
+    page = browser.post("/settings/password", {"current_password" => "wrong", "new_password" => "x" * 12}).content
+    page.should contain(%(<turbo-frame id="sidebar"))
+    page.should_not contain(%(name="next"))
+  end
+
   it "mirrors the theme into the hedgerow_theme cookie for the signed-out pages" do
     SpecAccounts.create_user("admin@example.test", admin: true)
     user = SpecAccounts.create_user("user@example.test", theme: "dark")

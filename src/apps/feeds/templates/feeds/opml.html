@@ -1,34 +1,33 @@
-{% extend "layouts/page.html" %}
+{% extend layout %}
 {% block title %}{% translate "feeds.opml.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
 {% block page_heading %}{% translate "feeds.opml.heading" %}{% endblock %}
 {% block page_content %}
 {% if error %}<p class="app-notice app-notice-error" role="alert">{{ error }}</p>{% endif %}
 {% if report %}
-<div class="app-notice" role="status">
+{# The import changed the library: closing the dialog shows the page again from the server (`modal`). #}
+<div class="app-notice" role="status" data-modal-target="changed">
   <p>{% translate "feeds.opml.imported" number: imported %}</p>
   <p>{% translate "feeds.opml.skipped" number: skipped %}</p>
   {% if skipped_folders %}<p>{% translate "feeds.opml.skipped_folders" folders: skipped_folders %}</p>{% endif %}
 </div>
+<p class="app-actions"><a class="button" href="{% url 'scopes:list' scope: 'unread' %}" data-turbo-frame="_top">{% translate "feeds.opml.done" %}</a></p>
+{% else %}
+<section class="app-section">
+{# In the dialog Turbo renders the report (200) in the frame; on the page it is a plain submit, Turbo Drive wants a redirect. #}
+<form method="post" action="{% url 'opml:import' %}" enctype="multipart/form-data" class="app-form"{% unless modal %} data-turbo="false"{% endunless %}>
+  {% csrf_input %}
+  <p class="app-section-text">{% translate "feeds.opml.import_body" %}</p>
+  {# The file input covers the box, so a dropped file lands in it natively; `dropzone` submits on change and marks the drag. #}
+  <label class="app-dropzone" data-controller="dropzone" data-action="dragenter->dropzone#enter dragover->dropzone#enter dragleave->dropzone#leave drop->dropzone#leave change->dropzone#submit">
+    <input id="file" name="file" type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" required{% if schema.file.errored? %} aria-invalid="true" aria-describedby="file-error"{% endif %}>
+    {% lucide "file-up" %}
+    <span class="app-dropzone-title">{% translate "feeds.opml.drop" %}</span>
+    <span class="app-dropzone-hint">{% translate "feeds.opml.drop_hint" %}</span>
+    <span class="app-dropzone-chosen">{% lucide "file-check" %}{% translate "feeds.opml.chosen" %}</span>
+  </label>
+  {% if schema.file.errored? %}<p class="app-field-error" id="file-error">{% for error in schema.file.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+  <button type="submit" class="button app-dropzone-submit">{% translate "feeds.opml.import" %}</button>
+</form>
+</section>
 {% endif %}
-<section class="app-section" aria-labelledby="import-heading">
-  <h2 class="app-section-heading" id="import-heading">{% translate "feeds.opml.import_heading" %}</h2>
-  {# The report is answered with 200, which Turbo Drive does not render for a form: plain submit. #}
-  <form method="post" action="{% url 'opml:import' %}" enctype="multipart/form-data" class="app-form" data-turbo="false">
-    {% csrf_input %}
-    <p class="app-section-text">{% translate "feeds.opml.import_body" %}</p>
-    <div class="app-field">
-      <label for="file">{% translate "feeds.opml.file" %}</label>
-      <input id="file" name="file" type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" required{% if schema.file.errored? %} aria-invalid="true" aria-describedby="file-error"{% endif %}>
-      {% if schema.file.errored? %}<p class="app-field-error" id="file-error">{% for error in schema.file.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
-    </div>
-    <button type="submit" class="button">{% translate "feeds.opml.import" %}</button>
-  </form>
-</section>
-<section class="app-section" aria-labelledby="export-heading">
-  <h2 class="app-section-heading" id="export-heading">{% translate "feeds.opml.export_heading" %}</h2>
-  <div class="app-form">
-    <p class="app-section-text">{% translate "feeds.opml.export_body" %}</p>
-    <a class="button button-secondary" href="{% url 'opml:export' %}" data-turbo="false" download>{% translate "feeds.opml.export" %}</a>
-  </div>
-</section>
 {% endblock %}

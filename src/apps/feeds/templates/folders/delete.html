@@ -1,0 +1,16 @@
+{% extend layout %}
+{% block title %}{% translate "feeds.folders.delete_heading" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "feeds.folders.delete_heading" %}{% endblock %}
+{% block page_content %}
+<section class="app-section app-section-danger">
+  <form method="post" action="{% url 'folders:delete' id: folder.pk %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "feeds.folders.delete_body" %}</p>
+    <p>{% translate "feeds.folders.delete_confirm" %}</p>
+    <div class="app-popover-actions">
+      {% if modal %}<button type="submit" formmethod="dialog" class="button button-secondary">{% translate "feeds.folders.cancel" %}</button>{% else %}<a class="button button-secondary" href="{% url 'folders:show' id: folder.pk %}">{% translate "feeds.folders.cancel" %}</a>{% endif %}
+      <button type="submit" class="button app-button-danger">{% translate "feeds.folders.delete_submit" %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

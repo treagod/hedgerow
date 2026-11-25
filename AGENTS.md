@@ -39,6 +39,8 @@ with [Meridian](https://meridian-deploy.dev/) or as a single container.
   databases with `bin/test-all`.
 - Fixtures are synthetic or freely licensed. Real feeds and articles stay in the maintainer's private
   data directory outside the repository and never go into it.
+- A bug or gap found in a dependency gets a patch in `src/ext/` (with a spec) and an issue draft in
+  `docs/upstream/` plus a line in its README; the owner files them. Never open upstream issues or PRs.
 - Don't edit `docs/agent-experiment.md`; the reviewer keeps the experiment log.
 - Don't commit, push or deploy unless the owner asks in that session.
 

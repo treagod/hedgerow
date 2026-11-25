@@ -1,0 +1,11 @@
+<a class="article-preview{% if card.state.read %} is-read{% endif %}" href="{{ card.url }}" data-turbo-frame="article_reader" data-turbo-action="advance"{% if card.state.current %} aria-current="true"{% endif %}>
+  {% if card.thumb %}<img class="article-preview-thumb" src="{{ card.thumb }}" alt="" width="106" height="106" loading="lazy" decoding="async">{% endif %}
+  <div>
+    <div class="article-preview-meta">
+      {% unless card.state.read %}<span class="app-unread"><span class="unread-dot"></span><span class="app-visually-hidden">{% translate "reader.card.unread" %}</span></span>{% endunless %}
+      <span class="app-meta-part">{{ card.source }}</span>{% if card.state.unsubscribed %}<span class="app-meta-part">{% translate "reader.unsubscribed" %}</span>{% endif %}<time class="app-meta-part" datetime="{{ card.time.iso }}" title="{{ card.time.title }}">{{ card.time.text }}</time>
+    </div>
+    <h2 class="article-preview-title">{{ card.title }}</h2>
+    {% if card.summary %}<p class="article-preview-summary">{{ card.summary }}</p>{% endif %}
+  </div>
+</a>

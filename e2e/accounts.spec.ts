@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openAs, watchErrors } from "./support/contexts";
+import { openAs, openDrawer, watchErrors } from "./support/contexts";
 import { PASSWORD, freshEmail } from "./support/users";
 
 async function signUp(page: Page, email: string, path = "/sign-up"): Promise<void> {
@@ -7,12 +7,17 @@ async function signUp(page: Page, email: string, path = "/sign-up"): Promise<voi
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/unread$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Unread" })).toBeVisible();
+  // The account steps below start from the settings page.
+  await page.goto("/settings");
   await expect(page.locator("h1")).toHaveText("Settings");
 }
 
+// "Sign out" is in the sidebar, a drawer below 1200 px.
 async function signOut(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Show feeds" }).isVisible()) await openDrawer(page);
+  await page.locator("#sidebar").getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 }
 
@@ -59,7 +64,7 @@ test("signs up, signs out and signs in again", async ({ browser }, testInfo) => 
   const doneAfter = watchErrors(page);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/unread$/);
   doneAfter();
   await context.close();
 });
@@ -71,16 +76,16 @@ test("a theme change persists over reload and on the sign-in page after signing 
   const html = page.locator("html");
   await expect(html).not.toHaveAttribute("data-theme", /./);
 
+  // A click applies the theme; there is no separate button.
   const theme = section(page, "Theme");
-  await theme.getByLabel("Dark").check();
-  await theme.getByRole("button", { name: "Save" }).click();
+  await theme.getByRole("button", { name: "Dark" }).click();
   await expect(page).toHaveURL(/\/settings\?saved=1$/);
   await expect(html).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 27, 22)");
 
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await expect(theme.getByLabel("Dark")).toBeChecked();
+  await expect(theme.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 
   await signOut(page);
   await expect(html).toHaveAttribute("data-theme", "dark");

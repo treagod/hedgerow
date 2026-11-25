@@ -1,0 +1,52 @@
+{% extend "layouts/base.html" %}
+{# Read state and counts change on the server: Back fetches the page again instead of a stale snapshot. #}
+{% block turbo %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
+{% block title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block body %}
+{# The reading shell of docs/design-system/demo.html (ADR-0002, ADR-0003). The server decides every state. #}
+<div class="app-app" data-mobile-view="{{ mobile_view }}" data-controller="list-state" data-action="turbo:frame-load->list-state#frameLoaded turbo:frame-missing->list-state#frameMissing" data-list-state-sidebar-url-value="{% url 'sidebar' %}">
+  <aside class="app-sidebar" id="sidebar-drawer" popover aria-label="{% translate 'reader.sidebar.label' %}">
+    {% include "feeds/_sidebar.html" %}
+  </aside>
+  <section class="app-list" aria-labelledby="list-title">
+    <header class="app-list-header">
+      <div class="app-list-title-row">
+        <div class="app-list-title">
+          <button type="button" class="icon-button app-sidebar-drawer-trigger" popovertarget="sidebar-drawer" aria-label="{% translate 'reader.sidebar.open' %}">{% lucide "panel-left" %}</button>
+          <h1 id="list-title" class="section-heading">{{ scope.title }}</h1>
+        </div>
+        {% if scope.edit_url %}
+        {% if scope.kind == "feed" %}{% translate "reader.feed_settings" as edit_label %}{% translate "feeds.edit.unsubscribe" as delete_label %}{% else %}{% translate "reader.folder_settings" as edit_label %}{% translate "feeds.folders.delete" as delete_label %}{% endif %}
+        {# In a dialog (the `modal` frame); without JavaScript the pages. #}
+        <div class="app-list-actions">
+          <a class="icon-button" href="{{ scope.edit_url }}" aria-label="{{ edit_label }}" data-turbo-frame="modal">{% lucide "settings" %}</a>
+          <a class="icon-button" href="{{ scope.delete_url }}" aria-label="{{ delete_label }}" data-turbo-frame="modal">{% lucide "trash-2" %}</a>
+        </div>
+        {% endif %}
+      </div>
+      {% if scope.chips %}
+      <nav class="chips" aria-label="{% translate 'reader.filter.label' %}">
+        <a class="chip" href="{{ scope.chips.unread_url }}"{% unless scope.chips.show_all %} aria-current="page"{% endunless %}>{% translate "reader.filter.unread" %}</a>
+        <a class="chip" href="{{ scope.chips.all_url }}"{% if scope.chips.show_all %} aria-current="page"{% endif %}>{% translate "reader.filter.all" %}</a>
+      </nav>
+      {% endif %}
+    </header>
+    {# Entry links never prefetch: Turbo would reuse the prefetch, which does not mark read (ADR-0003). #}
+    <turbo-frame id="article_list" class="app-list-scroll" target="_top" data-turbo-prefetch="false">
+      {% include "reader/_list.html" %}
+    </turbo-frame>
+  </section>
+  <main class="app-reader" aria-label="{% translate 'reader.region' %}">
+    <turbo-frame id="article_reader" autoscroll data-autoscroll-block="start" data-turbo-prefetch="false">
+      {% include "reader/_reader.html" %}
+    </turbo-frame>
+  </main>
+  <nav class="app-mobile-nav" aria-label="{% translate 'reader.mobile_nav' %}">
+    {# Only places to go: the feeds and folders are in the sidebar, opened from the list header. #}
+    {% for link in sidebar.scopes %}
+    <a class="mobile-tab" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{% lucide link.icon %}{{ link.label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+{% include "layouts/_modal_frame.html" %}
+{% endblock %}

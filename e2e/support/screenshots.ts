@@ -16,5 +16,6 @@ export async function shot(
   await page.screenshot({
     path: path.join(dir, `${name}.png`),
     fullPage: true,
+    animations: "disabled", // the drawer and the dialog slide in: show where they end up
   });
 }

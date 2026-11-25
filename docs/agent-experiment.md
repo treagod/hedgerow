@@ -23,6 +23,8 @@ happened.
 | Reviewer, Phase 1.2 | Codex, `gpt-6.2-sol`, effort high, session `01a20836` | Read-only review; ran the gate from a temporary copy |
 | Implementation agent, Phase 1.3 | Claude Code, `claude-opus-5-5`, session `dbc9b5a7` (effort not recorded) | No subagents; also applied the review fixes |
 | Reviewers, Phase 1.3 | Codex: `gpt-6.2-sol` effort high (session `01a209fe-1574`, gate review) and `gpt-6.2-astra` effort high (session `01a209fe-59be`, architecture and framework use), run in parallel | Both read-only |
+| Implementation agent, Phase 1.4 | Claude Code, `claude-opus-5-5`, session `e22ce749` (effort not recorded; `xhigh` recommended); owner's walk-through fixes in session `3a14a2c4` | No subagents; started both reviews itself with `codex exec` and applied the fixes |
+| Reviewers, Phase 1.4 | Codex: `gpt-6.2-sol` effort high (session `01a212b5-6daa-79c0`) and `gpt-6.2-astra` effort high (session `01a212b5-6daa-7062`), started by Opus in parallel | `-s read-only`; reports written to `tmp/reviews/` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -37,6 +39,7 @@ happened.
 | Architectural review (Phases 1.0–1.1) | Codex `gpt-6.2-astra` (review), Claude Code `claude-opus-5-5` (fixes) | review session open 15:05–21:15 CET, 2026-11-20 (wall clock, not working time); follow-up 19:02–19:05 and fixes 19:06–19:34 CET, 2026-11-21 | review 7,051 + follow-up 2,385; fixes 62,633 | review 1, follow-up 2, fixes 1 | 7 findings (1 high, 4 medium, 2 low), all fixed; gate passed; one commit, "Fix findings from architectural review of Phases 1.0-1.1" |
 | Phase 1.2 Fetching core | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` (review) | build 10:25–12:35 CET with a 66-minute usage-limit pause; review 12:42–12:51; fixes 14:12–14:55 CET, 2026-11-23 | build 267,354 + 80,747 across three subagents; review 20,866; fixes 82,016 | build 2 (prompt, one round of two questions), review 1, fixes 2 | Gate passed as delivered; review found 14 (2 high, 6 medium, 6 low); 12 fixed, 1 rejected by the owner, 1 left to the owner |
 | Phase 1.3 Feeds, subscriptions, worker | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews) | build 19:32–20:57 CET; reviews 20:59–21:17 (Sol) and 21:00–21:03 (Astra); fixes 21:17–22:40 CET, 2026-11-23 | build 251,191; Sol 36,292; Astra 5,557; fixes 206,227 | build 3 (prompt, plan approval, one question); fixes 3 (prompt, plan approval, one round of four questions) | Gate passed as delivered; Sol 12 + 6 low gate gaps, Astra 14; Opus merged them into 25 items: most fixed, a few rejected or documented by the owner's decision |
+| Phase 1.4 App shell and opening articles | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 10:20–11:25; walk-through 11:36–13:22 with a usage-limit pause; reviews 13:36–13:44 (Sol) and 13:36–13:46 (Astra); fixes 13:46–15:37 CET, 2026-11-25 | build 260,125; walk-through 111,017; Sol 16,713; Astra 16,718; fixes 217,737 | build 2 (prompt, "go on"); walk-through 3 (plus one resent duplicate); fixes 5 (review message, a request for more context on the questions, the answers plus a dialog request, two dialog-shape answers, a status prompt) | Gate passed as delivered; Sol 11 (0 high), Astra 11 (2 high); all 22 answered: most fixed, 4 rejected with reasons, 5 decided by the owner |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -524,3 +527,71 @@ note: generic handlers need `model` next to `queryset`. The coordinator confirme
 
 *(assessment)* The 08:13 refactor had introduced this, and the coordinator's check of that diff
 missed it. The owner's reading caught it.
+
+## Phase 1.4: App shell and opening articles (Claude Opus 5.5, reviews GPT 6.2 Sol and Astra started by Opus)
+
+**Timeline** *(verified: Claude Code transcripts `e22ce749` and `3a14a2c4`, Codex transcripts
+`01a212b5-6daa-79c0` (Sol) and `01a212b5-6daa-7062` (Astra))*:
+- Build: prompt 10:20 CET, gate passed and reported about 11:25. Two compactions; one "go on" after
+  an interruption. The prompt now named the handler and route conventions up front.
+- Owner's walk-through: the owner ran the app, clicked through it, and sent points to a second
+  Opus session (`3a14a2c4`), 11:36–13:22 CET with a usage-limit pause
+  (11:24 local notice, resumed 12:51). Points: settings and "add feed", "new folder", "import
+  OPML" as dialogs (as `shourney-marten` does), export out of the import dialog, a drag-and-drop
+  OPML box, the theme chooser without an "apply" button, the sidebar artwork at the very bottom,
+  an animation for the phone drawer, and the phone's "Feeds" tab feeling odd. Result: the `modal`
+  and `dropzone` controllers, added to ADR-0002 at the owner's request.
+- Reviews: for the first time Opus started them itself, at the owner's request, with
+  `codex exec -s read-only -o tmp/reviews/<name>.md` and prompts kept outside the repository. Both
+  ran in parallel: Sol 13:36–13:44, Astra 13:36–13:46 CET. A Codex auto-approval reviewer
+  (`codex-auto-review`, effort low) approved Astra's browser reproduction.
+- Fixes: 13:46–14:56; then five owner questions, answered at 15:08 together with a new request
+  (feed and folder settings, unsubscribe and folder delete as their own dialogs), done at 15:37 CET.
+
+**Tokens** *(verified: summed by assistant message ID; Codex `token_count` events)*: build 260,125
+output tokens; owner's walk-through session 111,017; fixes 141,990; questions and the dialog
+request 75,747; no subagents. Sol 16,713 (7,480 reasoning), Astra 16,718 (4,726 reasoning),
+auto-approval 468.
+
+**Reviews.** Sol: 0 high, 6 medium, 5 low; verdict "not done", no security finding. Astra: 2 high,
+6 medium, 3 low, plus a section on what is sound (cursor semantics, handler conventions, layout
+against demo.html) *(verified: `tmp/reviews/sol.md`, `tmp/reviews/astra.md`)*. Overlap: stale
+Turbo snapshot on Back (Astra high, Sol medium), the live list keeping opened cards, and a
+malformed cursor on an entry URL marking the entry read. Only Sol: the next link across a page
+boundary, weak list, authorization, Today and browser assertions, the stale gate record, the
+no-JavaScript System theme loading both artworks, the page walk, closing the OPML dialog, the
+ingest-to-render security case. Only Astra, mostly from measurements on 200,000 rows: the cursor
+walking the user's rows (now a row-value comparison), the sidebar count without a covering index,
+card pages loading article bodies, two simultaneous opens rendering a card unread, the expired
+session inside a frame, folders reopening on every sidebar reload and a 30 px toggle,
+`Vary: Turbo-Frame`, the reader data at the 8-key limit.
+
+**Fixes** *(verified: Opus's per-finding report against both review files)*: every one of the 22
+findings appears in the report. Fixed: most, each bug with a spec that failed before. Rejected
+with reasons: Sol's next link across the page boundary (ADR-0003 puts `current=` on 1.5's
+pagination frames), Astra's card bodies (Marten has no column deferral, at most 30 rows),
+normal PostgreSQL planner settings in the plan check, the count running twice per open (ADR-0003
+prescribes it). Owner decisions: keep the list as built and amend ADR-0003; accept the second
+artwork download for System without JavaScript; collapsed folders stored server-side in 1.5;
+amend ADR-0002's `list-state` line; patch Marten's `Template::Value#hash` in `src/ext` (the
+upstream issue text is drafted, not filed). ADR-0002 and 0003 got dated amendments "at the
+owner's request".
+
+**Gate as reported by Opus**: 428 + 428 examples, Playwright 359 passed (296 + 63), 26 skipped;
+smoke passed, image 114 MB *(verified: PLAN gate record)*.
+
+**Gate on the final tree** *(verified: coordinator runs, 2026-11-25)*: `bin/test-all` passed
+(428 + 428 examples, SQLite 2 min 15 s, PostgreSQL 2 min 0 s; Playwright 296 + 63 passed, 26
+skipped); `bin/smoke-container` passed.
+
+*(assessment)*
+- **Opus starting the reviews worked.** It removed two relays, the original reports stayed on disk
+  for comparison, and Opus did not drop a finding.
+- **The two reviewers again covered different ground.** Astra measured plans on large synthetic
+  data and reproduced Turbo behaviour in a browser; Sol checked the gate bullet by bullet.
+- **The owner's walk-through found what no review looks for**: how the app feels (dialogs instead
+  of pages, an "apply" button that should not exist, the drawer).
+- **Coordinator slip.** The coordinator started a gate run while Opus's final run was still going.
+  It stopped its run after about 20 seconds, still compiling, before any database access.
+- **Outside the phase.** Sol (effort medium) filled the development database for the owner's
+  account, writing only under `tmp/`.

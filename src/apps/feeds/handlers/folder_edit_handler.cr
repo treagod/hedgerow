@@ -1,6 +1,6 @@
 module Feeds
   class FolderEditHandler < Marten::Handlers::RecordUpdate
-    include Accounts::SignedIn
+    include SidebarPage
     http_method_names :get, :post
     model Folder
     queryset user.folders
@@ -23,8 +23,9 @@ module Feeds
       user.folders.filter(pk: record.pk).update(name: schema.name!, updated_at: Time.utc)
     end
 
+    # From the dialog back to the list, which shows the new name; the page stays with a notice.
     def success_url
-      "#{reverse("folders:edit", id: record.pk)}?saved=1"
+      modal? ? reverse("folders:show", id: record.pk) : "#{reverse("folders:edit", id: record.pk)}?saved=1"
     end
 
     private def add_form_context : Nil

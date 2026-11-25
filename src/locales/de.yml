@@ -2,7 +2,7 @@ de:
   hedgerow:
     brand_name: "hedgerow"
     page_title: "%{title} — hedgerow"
-    back_to_reading: "Zurück zum Lesen"
+    close: "Schließen"
     https_required:
       title: "HTTPS erforderlich"
       heading: "Diese Instanz antwortet nur über HTTPS"
@@ -14,6 +14,66 @@ de:
       heading: "Zu viele Versuche"
       body: "Warte ein paar Minuten und versuch es dann noch einmal."
       back: "Zurück zur Anmeldung"
+    time:
+      now: "jetzt"
+      minutes:
+        one: "%{count} Min."
+        other: "%{count} Min."
+      hours:
+        one: "%{count} Std."
+        other: "%{count} Std."
+  reader:
+    scopes:
+      unread: "Ungelesen"
+      starred: "Gespeichert"
+      today: "Heute"
+      all: "Alle Artikel"
+    untitled: "Ohne Titel"
+    unsubscribed: "Abbestellt"
+    region: "Artikel"
+    mobile_nav: "Hauptnavigation"
+    feed_settings: "Feed-Einstellungen"
+    folder_settings: "Ordner-Einstellungen"
+    filter:
+      label: "Filter"
+      unread: "Ungelesen"
+      all: "Alle"
+    card:
+      unread: "Ungelesen"
+    empty:
+      no_feeds:
+        heading: "Noch keine Feeds"
+        body: "Füg eine Website oder einen Feed hinzu, oder bring deine Abos aus einem anderen Feedreader mit."
+        import: "OPML importieren"
+      starred:
+        heading: "Noch nichts gespeichert"
+        body: "Speichere einen Artikel, damit er hier bleibt."
+      unread:
+        heading: "Alles gelesen"
+        body: "Neue Artikel erscheinen hier, sobald deine Feeds sich aktualisieren."
+      other:
+        heading: "Hier gibt es keine Artikel"
+        body: "Neue Artikel erscheinen hier, sobald deine Feeds sich aktualisieren."
+    back: "Zurück zur Liste"
+    actions: "Artikel"
+    previous: "Vorheriger Artikel"
+    next: "Nächster Artikel"
+    original: "Original öffnen"
+    no_content: "Der Feed liefert zu diesem Artikel keinen Text. Öffne das Original, um ihn zu lesen."
+    choose: "Wähl einen Artikel aus, um ihn zu lesen."
+    sidebar:
+      label: "Navigation"
+      open: "Feeds anzeigen"
+      close: "Seitenleiste schließen"
+      library: "Bibliothek"
+      feeds: "Feeds"
+      folder_feeds: "Feeds in %{name}"
+      problem: "Dieser Feed hat ein Problem"
+      add_feed: "Feed hinzufügen"
+      new_folder: "Neuer Ordner"
+      opml: "OPML importieren"
+      settings: "Einstellungen"
+      tagline: "Sammeln, lesen, wiederholen."
   fetching:
     discovery:
       not_found: "Unter dieser Adresse ist kein Feed zu finden."
@@ -92,18 +152,17 @@ de:
       delete_submit: "Ja, löschen"
       cancel: "Abbrechen"
     opml:
-      title: "Import und Export"
-      heading: "Import und Export"
-      import_heading: "OPML importieren"
+      title: "OPML importieren"
+      heading: "OPML importieren"
       import_body: "Eine OPML-Datei aus einem anderen Feedreader, höchstens 2 MB und 2.000 Einträge. Neue Feeds werden in den nächsten Minuten geladen."
-      file: "OPML-Datei"
+      drop: "OPML-Datei hierher ziehen"
+      drop_hint: "oder klicken, um eine auszuwählen"
+      chosen: "Datei ausgewählt"
       import: "Importieren"
+      done: "Zu deinen Artikeln"
       imported: "Importierte Feeds: %{number}"
       skipped: "Übersprungen (schon abonniert, ungültig oder über dem Limit): %{number}"
       skipped_folders: "Nicht angelegte Ordner, weil du schon 200 hast: %{folders}. Ihre Feeds wurden ohne Ordner importiert."
-      export_heading: "OPML exportieren"
-      export_body: "Alle deine Feeds mit Ordnern und Namen, für einen anderen Feedreader."
-      export: "OPML herunterladen"
       export_title: "Hedgerow-Abos"
       invalid: "Das ist keine OPML-Datei."
       too_many: "Die Datei hat mehr als %{max} Einträge."
@@ -183,8 +242,8 @@ de:
       data:
         heading: "Deine Daten"
         body: "Nimm deine Abos zu einem anderen Feedreader mit oder hol sie von dort."
-        export: "Deine Abos herunterladen (OPML)"
-        opml: "Import und Export"
+        export: "OPML exportieren"
+        opml: "OPML importieren"
       delete:
         heading: "Konto löschen"
         body: "Löscht dein Konto und alles, was dazugehört. Das lässt sich nicht rückgängig machen."

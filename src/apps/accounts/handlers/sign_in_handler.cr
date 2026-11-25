@@ -3,7 +3,6 @@ module Accounts
     http_method_names :get, :post # the generic handler also answers PUT
     schema SignInSchema
     template_name "accounts/sign_in.html"
-    success_route_name "settings:index" # Phase 1.4: the reading view
 
     before_render :add_page_context
 
@@ -16,6 +15,10 @@ module Accounts
       end
       schema.errors.add(I18n.t("accounts.sign_in.failed"))
       process_invalid_schema
+    end
+
+    def success_url : String
+      reverse("scopes:list", scope: "unread")
     end
 
     private def add_page_context : Nil

@@ -1,3 +1,8 @@
-/* Article content typography styles (populated in Stage 2, ADR-0002). */
+/* Article content (ADR-0002). Stage 2 adds the full-text typography. */
 @layer reader {
+  .reader-copy { overflow-wrap: anywhere; }
+  .reader-copy img, .reader-copy video { max-width: 100%; height: auto; }
+  .reader-copy figure { margin: 0 0 1.45em; }
+  .reader-copy pre, .reader-copy table { display: block; max-width: 100%; overflow-x: auto; }
+  .reader-copy blockquote { margin: 0 0 1.45em; padding-left: 1em; border-left: 3px solid var(--color-border); color: var(--color-text-muted); }
 }

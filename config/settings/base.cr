@@ -19,6 +19,7 @@ Marten.configure do |config|
     MartenAuth::App,
     Accounts::App,
     Feeds::App,
+    Reader::App,
     Hedgerow::App, # last: its {% importmap %} tag replaces MartenImportmap's
   ] of Marten::Apps::Config.class
 

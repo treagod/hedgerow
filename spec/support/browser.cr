@@ -20,6 +20,10 @@ class Browser
     perform(headers) { |h| @client.post(path, data: data, headers: h, secure: secure) }
   end
 
+  def head(path : String, headers = {} of String => String) : Marten::HTTP::Response
+    perform(headers) { |h| @client.head(path, headers: h) }
+  end
+
   def session_key : String?
     jar[Marten.settings.sessions.cookie_name]?
   end

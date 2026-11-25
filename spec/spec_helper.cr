@@ -7,6 +7,7 @@ require "./support/accounts"
 require "./support/browser"
 require "./support/feeds"
 require "./support/interleave"
+require "./support/plans"
 
 module Marten::Spec
   def self.setup_databases

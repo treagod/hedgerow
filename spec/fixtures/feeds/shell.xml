@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Field Notes</title>
+    <link>https://fieldnotes.example/</link>
+    <language>en</language>
+    <description>Synthetic feed for the reading shell tests.</description>
+    <item>
+      <guid isPermaLink="false">quiet-rewards</guid>
+      <title>The quiet rewards of getting outside</title>
+      <link>https://fieldnotes.example/quiet-rewards</link>
+      <dc:creator>Ada Field</dc:creator>
+      <media:thumbnail url="http://127.0.0.1:4599/images/hills.svg"/>
+      <description><![CDATA[<p>Why short breaks in nature change an ordinary day. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">simpler-system</guid>
+      <title>A simpler system for thoughtful work</title>
+      <link>https://fieldnotes.example/simpler-system</link>
+      <dc:creator>Ada Field</dc:creator>
+      <description><![CDATA[<p>Fewer distractions, clearer decisions, more focus. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">forests</guid>
+      <title>What forests teach us about resilience</title>
+      <link>https://fieldnotes.example/forests</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Mon, 23 Nov 2026 09:30:00 GMT</pubDate>
+      <media:thumbnail url="http://127.0.0.1:4599/images/coast.svg"/>
+      <description><![CDATA[<p>Patience, change and the stubbornness of ecosystems. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">calmer-internet</guid>
+      <title>Designing for a calmer internet</title>
+      <link>https://fieldnotes.example/calmer-internet</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Sun, 22 Nov 2026 16:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Digital products without needless noise. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">greener-home</guid>
+      <title>The case for a greener home</title>
+      <link>https://fieldnotes.example/greener-home</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Sat, 21 Nov 2026 11:15:00 GMT</pubDate>
+      <media:thumbnail url="http://127.0.0.1:4599/images/hills.svg"/>
+      <description><![CDATA[<p>Small changes with a large effect. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">hedge-laying</guid>
+      <title>Notes on hedge laying</title>
+      <link>https://fieldnotes.example/hedge-laying</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Fri, 20 Nov 2026 08:00:00 GMT</pubDate>
+      <description><![CDATA[<p>An old craft, a billhook and a lot of patience. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">winter-birds</guid>
+      <title>Counting winter birds</title>
+      <link>https://fieldnotes.example/winter-birds</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Thu, 19 Nov 2026 14:45:00 GMT</pubDate>
+      <description><![CDATA[<p>What a quiet morning at the feeder tells us. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">slow-reading</guid>
+      <title>In praise of slow reading</title>
+      <link>https://fieldnotes.example/slow-reading</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Wed, 18 Nov 2026 07:20:00 GMT</pubDate>
+      <description><![CDATA[<p>Reading one long piece instead of fifty short ones. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">rain-gardens</guid>
+      <title>Rain gardens for small yards</title>
+      <link>https://fieldnotes.example/rain-gardens</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Tue, 17 Nov 2026 12:00:00 GMT</pubDate>
+      <media:thumbnail url="http://127.0.0.1:4599/images/coast.svg"/>
+      <description><![CDATA[<p>Where the water goes when it rains hard. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">seed-library</guid>
+      <title>Starting a seed library</title>
+      <link>https://fieldnotes.example/seed-library</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Mon, 16 Nov 2026 10:10:00 GMT</pubDate>
+      <description><![CDATA[<p>Saving seeds and sharing them with neighbours. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">old-orchards</guid>
+      <title>Walking through old orchards</title>
+      <link>https://fieldnotes.example/old-orchards</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Sun, 15 Nov 2026 15:30:00 GMT</pubDate>
+      <description><![CDATA[<p>Apple varieties that almost disappeared. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">night-sky</guid>
+      <title>A guide to the November night sky</title>
+      <link>https://fieldnotes.example/night-sky</link>
+      <dc:creator>Ada Field</dc:creator>
+      <pubDate>Sat, 14 Nov 2026 20:00:00 GMT</pubDate>
+      <description><![CDATA[<p>What to look for on clear evenings this month. This text is written for the Hedgerow test suite; it stands in for the article a feed would send.</p><p>A reader should feel calm. The source stays visible, the text stays readable, and nothing asks for attention that it does not deserve.</p><h2>More room for the text</h2><p>The paragraphs here are long enough to wrap on a phone and short enough to read in a minute. They exist so that screenshots show a real layout instead of an empty column.</p>]]></description>
+    </item>
+  </channel>
+</rss>

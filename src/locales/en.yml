@@ -2,7 +2,7 @@ en:
   hedgerow:
     brand_name: "hedgerow"
     page_title: "%{title} — hedgerow"
-    back_to_reading: "Back to reading"
+    close: "Close"
     https_required:
       title: "HTTPS required"
       heading: "This instance only answers over HTTPS"
@@ -14,6 +14,66 @@ en:
       heading: "Too many attempts"
       body: "Wait a few minutes, then try again."
       back: "Back to sign-in"
+    time:
+      now: "now"
+      minutes:
+        one: "%{count} min"
+        other: "%{count} min"
+      hours:
+        one: "%{count} h"
+        other: "%{count} h"
+  reader:
+    scopes:
+      unread: "Unread"
+      starred: "Starred"
+      today: "Today"
+      all: "All articles"
+    untitled: "Untitled"
+    unsubscribed: "Unsubscribed"
+    region: "Article"
+    mobile_nav: "Main navigation"
+    feed_settings: "Feed settings"
+    folder_settings: "Folder settings"
+    filter:
+      label: "Filter"
+      unread: "Unread"
+      all: "All"
+    card:
+      unread: "Unread"
+    empty:
+      no_feeds:
+        heading: "No feeds yet"
+        body: "Add a website or a feed, or bring your subscriptions from another feed reader."
+        import: "Import OPML"
+      starred:
+        heading: "Nothing starred yet"
+        body: "Star an article to keep it here."
+      unread:
+        heading: "All caught up"
+        body: "New articles appear here as your feeds update."
+      other:
+        heading: "No articles here"
+        body: "New articles appear here as your feeds update."
+    back: "Back to the list"
+    actions: "Article"
+    previous: "Previous article"
+    next: "Next article"
+    original: "Open the original"
+    no_content: "The feed sends no text for this article. Open the original to read it."
+    choose: "Choose an article to read it."
+    sidebar:
+      label: "Navigation"
+      open: "Show feeds"
+      close: "Close the sidebar"
+      library: "Library"
+      feeds: "Feeds"
+      folder_feeds: "Feeds in %{name}"
+      problem: "This feed has a problem"
+      add_feed: "Add a feed"
+      new_folder: "New folder"
+      opml: "Import OPML"
+      settings: "Settings"
+      tagline: "Gather, read, repeat."
   fetching:
     discovery:
       not_found: "No feed found at this address."
@@ -92,18 +152,17 @@ en:
       delete_submit: "Yes, delete"
       cancel: "Cancel"
     opml:
-      title: "Import and export"
-      heading: "Import and export"
-      import_heading: "Import OPML"
+      title: "Import OPML"
+      heading: "Import OPML"
       import_body: "An OPML file from another feed reader, at most 2 MB and 2,000 entries. New feeds are fetched over the next minutes."
-      file: "OPML file"
+      drop: "Drop an OPML file here"
+      drop_hint: "or click to choose one"
+      chosen: "File chosen"
       import: "Import"
+      done: "Go to your articles"
       imported: "Imported feeds: %{number}"
       skipped: "Skipped (already subscribed, invalid or over the limit): %{number}"
       skipped_folders: "Folders not created because you have 200 already: %{folders}. Their feeds were imported without a folder."
-      export_heading: "Export OPML"
-      export_body: "All your feeds with their folders and names, for another feed reader."
-      export: "Download OPML"
       export_title: "Hedgerow subscriptions"
       invalid: "This is not an OPML file."
       too_many: "The file has more than %{max} entries."
@@ -183,8 +242,8 @@ en:
       data:
         heading: "Your data"
         body: "Take your subscriptions to another feed reader, or bring them from one."
-        export: "Download your subscriptions (OPML)"
-        opml: "Import and export"
+        export: "Export OPML"
+        opml: "Import OPML"
       delete:
         heading: "Delete account"
         body: "Deletes your account and everything that belongs to it. This cannot be undone."

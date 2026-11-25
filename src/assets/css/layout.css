@@ -9,6 +9,7 @@
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  turbo-frame { display: block; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -21,13 +22,17 @@
     grid-template-columns: var(--sidebar-width) var(--feed-list-width) minmax(0, 1fr);
     width: 100%; height: 100dvh; min-height: 560px;
     overflow: hidden; background: var(--color-surface);
+    position: relative; /* contains absolutely positioned descendants (visually hidden text) */
   }
   .app-sidebar, .app-list, .app-reader { min-width: 0; min-height: 0; }
+  /* A `popover` below 1200 px (ADR-0002); here the permanent column, without the UA popover box. */
   .app-sidebar {
     display: flex; flex-direction: column; overflow: auto;
-    border-right: 1px solid var(--color-border);
-    background: var(--color-canvas);
+    position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0;
+    border: 0; border-right: 1px solid var(--color-border);
+    color: var(--color-text); background: var(--color-canvas);
   }
+  .app-sidebar-frame { display: flex; flex-direction: column; flex: 1 0 auto; }
   .app-sidebar-main { padding: var(--space-5) var(--space-3) var(--space-8); }
   .app-sidebar-footer { margin-top: auto; overflow: hidden; }
   .app-list { display: flex; flex-direction: column; border-right: 1px solid var(--color-border); background: var(--color-surface); }
@@ -37,8 +42,6 @@
   .app-reader-inner { max-width: var(--reader-measure); margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-16); }
   .app-reader-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-bottom: var(--space-12); }
   .app-mobile-nav { display: none; }
-  .app-mobile-back { display: none; }
-  .app-sidebar-drawer-trigger { display: none; }
 
   /* Signed-out auth shell (sign-in, sign-up). */
   .app-auth {
@@ -69,47 +72,59 @@
     color: var(--color-text);
   }
 
-  /* One-column pages: settings and admin. */
-  .app-page { min-height: 100dvh; background: var(--color-canvas); }
-  .app-page-header {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
-    max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-6);
+  /* Settings, admin and the feed forms (layouts/page.html): the sidebar, then one column where list
+     and reader would be. The document scrolls; on large desktops the sidebar stays put. */
+  .app-app-page {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    height: auto; min-height: 100dvh; overflow: visible; background: var(--color-canvas);
   }
-  .app-page-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .app-page-nav form { margin: 0; }
-  .app-page-main { max-width: 760px; margin: 0 auto; padding: var(--space-4) var(--space-6) var(--space-16); }
+  .app-page-main { min-width: 0; }
+  .app-page-inner { max-width: 760px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-16); }
+  .app-page-header { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-6); }
   .app-page-heading {
-    margin: 0 0 var(--space-6);
+    margin: 0; overflow-wrap: anywhere;
     font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; letter-spacing: -.035em;
+  }
+  @media (min-width: 1200px) {
+    .app-app-page > .app-sidebar { position: sticky; top: 0; height: 100dvh; }
+  }
+
+  /* Below 1200 px the sidebar is a drawer (a popover) that slides in from the left and back out. */
+  @media (max-width: 1199px) {
+    .app-sidebar {
+      position: fixed; inset: 0 auto 0 0; width: min(296px, 82vw); box-shadow: var(--shadow-panel);
+      translate: -100% 0;
+      transition: translate .28s cubic-bezier(.2, .8, .2, 1), display .28s allow-discrete, overlay .28s allow-discrete;
+    }
+    .app-sidebar:not(:popover-open) { display: none; }
+    .app-sidebar:popover-open { translate: 0 0; }
+    .app-sidebar::backdrop {
+      background: rgb(0 0 0 / 0%);
+      transition: background .28s, display .28s allow-discrete, overlay .28s allow-discrete;
+    }
+    .app-sidebar:popover-open::backdrop { background: rgb(0 0 0 / 30%); }
+    @starting-style {
+      .app-sidebar:popover-open { translate: -100% 0; }
+      .app-sidebar:popover-open::backdrop { background: rgb(0 0 0 / 0%); }
+    }
+    .app-app-page { grid-template-columns: minmax(0, 1fr); }
   }
 
   /* Tablet / small laptop: list + reader, sidebar becomes an optional drawer. */
   @media (min-width: 768px) and (max-width: 1199px) {
-    .app-app { grid-template-columns: minmax(320px, 37%) minmax(0, 1fr); }
-    .app-sidebar { display: none; }
-    .app-sidebar[data-drawer-open="true"] {
-      display: flex; position: fixed; z-index: 20; left: 0; top: 0; bottom: 0;
-      width: min(296px, 82vw); box-shadow: var(--shadow-panel);
-    }
-    .app-sidebar-drawer-trigger { display: inline-flex; }
+    .app-app:not(.app-app-page) { grid-template-columns: minmax(320px, 37%) minmax(0, 1fr); }
     .app-reader-inner { padding-inline: var(--space-6); }
   }
 
   /* Mobile: one main pane at a time, explicit back button and bottom navigation. */
   @media (max-width: 767px) {
     .app-app { display: block; min-height: 0; }
-    .app-sidebar { display: none; }
-    .app-sidebar[data-drawer-open="true"] {
-      display: flex; position: fixed; z-index: 30; left: 0; top: 0; bottom: 0;
-      width: min(310px, 84vw); box-shadow: var(--shadow-panel);
-    }
-    .app-sidebar-drawer-trigger { display: inline-flex; }
+    .app-sidebar { width: min(310px, 84vw); }
     .app-list { height: 100dvh; border: 0; padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom)); }
     .app-list-header { padding: var(--space-5) var(--space-4) var(--space-3); }
     .app-list-scroll { padding: var(--space-2) var(--space-3); }
     .app-reader { display: none; height: 100dvh; }
     .app-reader-inner { padding: var(--space-3) var(--space-5) var(--space-16); }
-    .app-mobile-back { display: inline-flex; }
     .app-mobile-nav {
       display: flex; justify-content: space-around; align-items: center;
       position: fixed; left: 0; right: 0; bottom: 0;
@@ -122,7 +137,13 @@
     .app-app[data-mobile-view="reader"] .app-mobile-nav { display: none; }
     .app-reader-toolbar { position: sticky; top: 0; z-index: 4; background: var(--color-reader); margin-bottom: var(--space-6); }
     .app-auth-card { padding: var(--space-6); }
-    .app-page-header { padding: var(--space-4); }
-    .app-page-main { padding: var(--space-2) var(--space-4) var(--space-12); }
+    .app-page-inner { padding: var(--space-5) var(--space-4) var(--space-12); }
   }
+}
+
+/* Which shell controls a width shows. In `utilities`, after `components`, whose `.icon-button` sets display. */
+@layer utilities {
+  .app-mobile-back, .app-sidebar-drawer-trigger, .app-sidebar-close { display: none; }
+  @media (max-width: 1199px) { .app-sidebar-drawer-trigger, .app-sidebar-close { display: inline-flex; } }
+  @media (max-width: 767px) { .app-mobile-back { display: inline-flex; } }
 }

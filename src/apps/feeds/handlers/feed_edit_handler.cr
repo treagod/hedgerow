@@ -1,7 +1,7 @@
 module Feeds
   # Title and folder of a subscription, and the feed's fetch state (ADR-0008).
   class FeedEditHandler < Marten::Handlers::RecordUpdate
-    include Accounts::SignedIn
+    include SidebarPage
     http_method_names :get, :post
     model Subscription
     queryset user.subscriptions.join(:feed)
@@ -26,8 +26,9 @@ module Feeds
       user.subscriptions.filter(pk: record.pk).update(title: title, folder_id: schema.folder_id.try(&.to_i64), updated_at: Time.utc)
     end
 
+    # From the dialog back to the list, which shows the new name and folder; the page stays with a notice.
     def success_url
-      "#{reverse("feeds:edit", id: record.pk)}?saved=1"
+      modal? ? reverse("feeds:show", id: record.pk) : "#{reverse("feeds:edit", id: record.pk)}?saved=1"
     end
 
     private def add_feed_context : Nil
@@ -39,8 +40,8 @@ module Feeds
       context[:folder_id] = schema.folder_id || record.folder_id
       context[:saved] = request.query_params["saved"]?
       context[:last_error] = feed.last_error.try { |kind| error_text(kind) }
-      context[:last_success] = feed.last_success_at.try { |t| I18n.l(t.in(zone), format: :long) }
-      context[:gone_since] = I18n.l((feed.last_fetched_at || feed.updated_at!).in(zone), format: :long) unless feed.active?
+      context[:last_success] = feed.last_success_at.try { |t| Hedgerow::Dates.absolute(t, zone) }
+      context[:gone_since] = Hedgerow::Dates.absolute(feed.last_fetched_at || feed.updated_at!, zone) unless feed.active?
     end
 
     private def error_text(kind : String) : String

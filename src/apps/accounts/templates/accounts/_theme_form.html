@@ -1,0 +1,10 @@
+{# The theme switch of the sidebar and /settings (ADR-0013). Each choice is a submit button, so a click applies it, with or without JavaScript. #}
+<form method="post" action="{% url 'settings:theme' %}" class="app-theme-form">
+  {% csrf_input %}
+  {% if return_to %}<input type="hidden" name="next" value="{{ return_to }}">{% endif %}
+  <div class="app-segmented" role="group" aria-label="{% translate 'accounts.settings.theme.heading' %}">
+    <button type="submit" name="theme" value="system" aria-pressed="{% if theme == 'system' %}true{% else %}false{% endif %}">{% translate "accounts.settings.theme.system" %}</button>
+    <button type="submit" name="theme" value="light" aria-pressed="{% if theme == 'light' %}true{% else %}false{% endif %}">{% translate "accounts.settings.theme.light" %}</button>
+    <button type="submit" name="theme" value="dark" aria-pressed="{% if theme == 'dark' %}true{% else %}false{% endif %}">{% translate "accounts.settings.theme.dark" %}</button>
+  </div>
+</form>

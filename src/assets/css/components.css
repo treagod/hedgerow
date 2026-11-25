@@ -49,7 +49,7 @@
   .reader-progress > span { display: block; height: 100%; width: var(--progress, 0%); background: var(--color-accent); }
 
   .sidebar-illustration { display: block; width: 100%; height: auto; pointer-events: none; }
-  .sidebar-illustration-label { margin: 0; padding: 0 12px 14px; color: var(--color-text-muted); font-size: 11px; text-align: center; }
+  .sidebar-illustration-label { margin: 0; padding: var(--space-2) 12px var(--space-1); color: var(--color-text-muted); font-size: 11px; text-align: center; }
   .empty-state { max-width: 380px; margin: 60px auto; text-align: center; padding: var(--space-6); }
   .empty-state img { width: min(260px, 85%); height: auto; }
   .empty-state h2 { margin: var(--space-4) 0 var(--space-2); font-family: var(--font-display); font-size: 1.6rem; }
@@ -102,10 +102,12 @@
   .app-link-list { margin: 0; padding-left: var(--space-5); line-height: 1.8; }
 
   .app-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); }
-  .app-segmented label { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 38px; padding: 6px 14px; border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
-  .app-segmented label:has(:checked) { background: var(--color-accent); color: var(--color-accent-foreground); }
-  .app-segmented label:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-  .app-segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; } /* the label shows the state */
+  .app-segmented button { min-height: 38px; padding: 6px 14px; border: 0; border-radius: var(--radius-sm); color: var(--color-text); background: transparent; font-size: var(--text-sm); font-weight: 600; }
+  .app-segmented button:hover { background: var(--color-surface-subtle); }
+  .app-segmented button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-accent-foreground); }
+  .app-theme-form { margin: 0; }
+  .app-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+  .button svg { flex: none; width: 17px; height: 17px; }
 
   a.button { text-decoration: none; }
   .app-button-danger { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-surface); }
@@ -120,6 +122,56 @@
   .app-popover p { margin: 0 0 var(--space-4); line-height: 1.5; }
   .app-popover-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 
+  /* The add-feed, new-folder and OPML dialog (layouts/modal.html); a sheet from below on phones. */
+  .app-modal {
+    width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+    padding: var(--space-6); color: var(--color-text); background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); box-shadow: var(--shadow-panel);
+    opacity: 0; translate: 0 12px;
+    transition: opacity .2s, translate .2s cubic-bezier(.2, .8, .2, 1), display .2s allow-discrete, overlay .2s allow-discrete;
+  }
+  .app-modal[open] { opacity: 1; translate: 0 0; }
+  .app-modal::backdrop { background: rgb(0 0 0 / 0%); transition: background .2s, display .2s allow-discrete, overlay .2s allow-discrete; }
+  .app-modal[open]::backdrop { background: rgb(0 0 0 / 35%); }
+  @starting-style {
+    .app-modal[open] { opacity: 0; translate: 0 12px; }
+    .app-modal[open]::backdrop { background: rgb(0 0 0 / 0%); }
+  }
+  .app-modal-heading { margin: 0 var(--space-10) var(--space-5) 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; letter-spacing: -.03em; }
+  .app-modal-close { position: absolute; top: var(--space-3); right: var(--space-3); margin: 0; }
+  .app-modal .app-section { margin: 0; padding: 0; border: 0; background: none; }
+  .app-modal .app-section + .app-section { margin-top: var(--space-8); }
+  .app-modal .app-notice { margin-top: 0; }
+  @media (max-width: 767px) {
+    .app-modal {
+      width: 100%; max-width: 100%; max-height: 90dvh; margin: auto 0 0;
+      padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+      border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+      opacity: 1; translate: 0 100%;
+    }
+    .app-modal[open] { translate: 0 0; }
+    @starting-style { .app-modal[open] { opacity: 1; translate: 0 100%; } }
+  }
+
+  /* OPML drop box: the file input covers it, so a dropped file needs no script (`dropzone` adds the rest). */
+  .app-dropzone {
+    position: relative; display: grid; justify-items: center; gap: var(--space-1); justify-self: stretch;
+    padding: var(--space-8) var(--space-5); border: 2px dashed var(--color-border-input); border-radius: var(--radius-lg);
+    color: var(--color-text-muted); background: var(--color-surface-subtle); text-align: center;
+    transition: border-color .15s, background .15s;
+  }
+  .app-dropzone input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .app-dropzone > svg { width: 30px; height: 30px; margin-bottom: var(--space-2); color: var(--color-accent); }
+  .app-dropzone-title { color: var(--color-text); font-weight: 650; }
+  .app-dropzone-hint { font-size: var(--text-xs); }
+  .app-dropzone-chosen { display: none; align-items: center; gap: 6px; margin-top: var(--space-2); color: var(--color-accent); font-size: var(--text-sm); font-weight: 650; }
+  .app-dropzone-chosen svg { width: 16px; height: 16px; }
+  .app-dropzone:has(input:valid) .app-dropzone-chosen { display: inline-flex; } /* without JavaScript: a file waits for "Import" */
+  .app-dropzone:hover, .app-dropzone.is-dragging { border-color: var(--color-accent); background: var(--color-surface-active); }
+  .app-dropzone:has(:focus-visible) { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  .app-dropzone:has([aria-invalid="true"]) { border-color: var(--color-danger); }
+  .app-dropzone.is-enhanced ~ .app-dropzone-submit { display: none; }
+
   .app-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-6); }
   .app-tabs a { padding: 6px 12px; border-radius: var(--radius-full); color: var(--color-text); background: var(--color-surface-subtle); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
   .app-tabs a[aria-current="page"] { background: var(--color-accent); color: var(--color-accent-foreground); }
@@ -132,6 +184,51 @@
   .app-table td:first-child { overflow-wrap: anywhere; }
   .app-table-actions form { display: inline-block; margin: 2px var(--space-2) 2px 0; }
   .app-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); margin: var(--space-4) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+  /* The reading shell (ADR-0002, ADR-0003): demo.html's inline styles as classes, chips as links,
+     Lucide icons in navigation, folders as <details>, the sidebar's theme form and artwork. */
+  a.chip { text-decoration: none; }
+  .chip[aria-current="page"] { background: var(--color-accent); color: var(--color-accent-foreground); }
+  .app-sidebar-brand { display: flex; align-items: center; justify-content: space-between; margin: 0 9px 27px; }
+  .nav-link svg { flex: none; width: 18px; height: 18px; }
+  .app-nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-link .app-feed-problem { color: var(--color-danger); }
+  .app-folder { position: relative; }
+  .nav-group .app-folder > .nav-link { padding-left: 42px; font-weight: 550; }
+  .app-folder summary {
+    position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: var(--radius-md); color: var(--color-text-muted); list-style: none; cursor: pointer;
+  }
+  .app-folder summary::-webkit-details-marker { display: none; }
+  .app-folder summary svg { width: 16px; height: 16px; }
+  .app-folder details:not([open]) summary svg { transform: rotate(-90deg); }
+  .nav-group .app-folder details > .nav-link { padding-left: 68px; }
+  .app-sidebar-links { margin-top: var(--space-6); }
+  .app-sidebar-links form { margin: 0; }
+  .app-sidebar-footer .app-theme-form { padding: 0 var(--space-3) var(--space-2); }
+  .app-sidebar-footer .app-segmented { display: flex; min-width: 0; }
+  .app-sidebar-footer .app-segmented button { flex: 1; padding-inline: 6px; font-size: var(--text-xs); }
+  .sidebar-illustration.app-landscape-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    .sidebar-illustration.app-landscape-light { display: none; }
+    .sidebar-illustration.app-landscape-dark { display: block; }
+  }
+
+  .app-list-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .app-list-title-row:has(+ .chips) { margin-bottom: 16px; }
+  .app-list-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .app-list-title .section-heading { overflow-wrap: anywhere; }
+  .app-list-actions { display: flex; flex-shrink: 0; gap: 2px; }
+  .article-preview:not(:has(.article-preview-thumb)) { grid-template-columns: minmax(0, 1fr); }
+  .article-preview-thumb { aspect-ratio: 1; } /* reserves the space before the lazy image loads */
+  .app-meta-part + .app-meta-part::before { content: "·"; padding: 0 .35em; }
+  .app-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+
+  .app-reader-actions { display: flex; gap: 2px; margin-left: auto; }
+  .reader-source a { color: inherit; text-decoration: none; }
+  .reader-source a:hover { text-decoration: underline; }
+  .app-reader-note { color: var(--color-text-muted); font-size: var(--text-sm); }
+  .app-reader-empty { display: grid; place-items: center; min-height: 60vh; padding: var(--space-8); color: var(--color-text-muted); text-align: center; }
 
   @media (max-width: 767px) {
     .article-preview { grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); }

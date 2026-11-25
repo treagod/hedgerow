@@ -1,8 +1,11 @@
+require "../../feeds/sidebar" # Feeds::SidebarPage: ./apps/** loads accounts before feeds
+
 module Accounts
   # Lists invitations and creates one. The new link is shown once, in the POST response: only its
   # SHA-256 is stored (ADR-0004).
   class AdminInvitationsHandler < Marten::Handler
     include SignedIn
+    include Feeds::SidebarPage
     http_method_names :get, :post
 
     def get
@@ -20,8 +23,8 @@ module Accounts
       rows = page.map do |invitation|
         {
           "id"      => invitation.pk,
-          "created" => I18n.l(invitation.created_at!.in(zone), format: :long),
-          "expires" => I18n.l(invitation.expires_at!.in(zone), format: :long),
+          "created" => Hedgerow::Dates.absolute(invitation.created_at!, zone),
+          "expires" => Hedgerow::Dates.absolute(invitation.expires_at!, zone),
           "status"  => invitation.status,
         }
       end

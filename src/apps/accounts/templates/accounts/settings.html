@@ -6,17 +6,8 @@
 
 <section class="app-section" aria-labelledby="theme-heading">
   <h2 class="app-section-heading" id="theme-heading">{% translate "accounts.settings.theme.heading" %}</h2>
-  <form method="post" action="{% url 'settings:theme' %}" class="app-form">
-    {% csrf_input %}
-    <fieldset class="app-segmented"{% if theme_schema.theme.errored? %} aria-describedby="theme-error"{% endif %}>
-      <legend class="app-visually-hidden">{% translate "accounts.settings.theme.heading" %}</legend>
-      <label><input type="radio" name="theme" value="system"{% if user.theme == "system" %} checked{% endif %}> {% translate "accounts.settings.theme.system" %}</label>
-      <label><input type="radio" name="theme" value="light"{% if user.theme == "light" %} checked{% endif %}> {% translate "accounts.settings.theme.light" %}</label>
-      <label><input type="radio" name="theme" value="dark"{% if user.theme == "dark" %} checked{% endif %}> {% translate "accounts.settings.theme.dark" %}</label>
-    </fieldset>
-    {% if theme_schema.theme.errored? %}<p class="app-field-error" id="theme-error">{% for error in theme_schema.theme.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
-    <button type="submit" class="button button-secondary">{% translate "accounts.settings.save" %}</button>
-  </form>
+  {% include "accounts/_theme_form.html" with return_to=nil %}
+  {% if theme_schema.theme.errored? %}<p class="app-field-error" role="alert">{% for error in theme_schema.theme.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
 </section>
 
 <section class="app-section" aria-labelledby="locale-heading">
@@ -65,11 +56,13 @@
 
 <section class="app-section" aria-labelledby="data-heading">
   <h2 class="app-section-heading" id="data-heading">{% translate "accounts.settings.data.heading" %}</h2>
-  <p class="app-section-text">{% translate "accounts.settings.data.body" %}</p>
-  <ul class="app-link-list">
-    <li><a href="{% url 'opml:export' %}" data-turbo="false" download>{% translate "accounts.settings.data.export" %}</a></li>
-    <li><a href="{% url 'opml:index' %}">{% translate "accounts.settings.data.opml" %}</a></li>
-  </ul>
+  <div class="app-form">
+    <p class="app-section-text">{% translate "accounts.settings.data.body" %}</p>
+    <p class="app-actions">
+      <a class="button button-secondary" href="{% url 'opml:export' %}" data-turbo="false" download>{% lucide "download" %}{% translate "accounts.settings.data.export" %}</a>
+      <a class="button button-secondary" href="{% url 'opml:index' %}" data-turbo-frame="modal">{% lucide "upload" %}{% translate "accounts.settings.data.opml" %}</a>
+    </p>
+  </div>
 </section>
 
 {% if user.admin %}

@@ -1,3 +1,5 @@
+require "../../feeds/sidebar" # Feeds::SidebarPage: ./apps/** loads accounts before feeds
+
 module Accounts
   # `/settings` (ADR-0013, 0014, 0026, 0029). Each form posts to a Schema handler that re-renders
   # the page with its errors and status 422, or redirects back with `?saved=1`.
@@ -5,6 +7,7 @@ module Accounts
     include SignedIn
 
     macro included
+      include Feeds::SidebarPage
       template_name "accounts/settings.html"
       before_render :add_settings_context
     end

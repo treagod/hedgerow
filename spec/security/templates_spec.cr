@@ -33,6 +33,11 @@ describe "Templates (ADR-0017)" do
     offending_tags(%(<script type="importmap" nonce="test"></script>), "test").should be_empty
   end
 
+  it "use |safe only in reader/_reader.html (ADR-0010)" do
+    files = Dir.glob("src/templates/**/*.html") + Dir.glob("src/apps/*/templates/**/*.html")
+    files.select { |path| File.read(path).matches?(/\|\s*safe\b/) }.should eq ["src/apps/reader/templates/reader/_reader.html"]
+  end
+
   it "render pages without them, except the nonce'd importmap" do
     admin = SpecAccounts.create_user("admin@example.test", admin: true)
     SpecAccounts.create_user("member@example.test")
@@ -41,7 +46,13 @@ describe "Templates (ADR-0017)" do
     signed_in = Browser.new.sign_in_as(admin)
     gone = SpecFeeds.subscribe(admin, SpecFeeds.feed(active: false, last_error: "gone", last_fetched_at: Time.utc))
     folder = Feeds::Folder.create!(user: admin, name: "News")
+    gone.update!(folder: folder)
+    entry = SpecFeeds.entry(gone.feed!, "one", content_html: "<p>One</p>", image_url: "https://cdn.example/a.png")
+    SpecFeeds.user_entry(admin, entry, starred: true)
+    member = Browser.new.sign_in_as(Accounts::User.get!(email: "member@example.test"))
     pages = [
+      signed_in.get("/unread"), signed_in.get("/all/entries/#{entry.pk}"), signed_in.get("/feeds/#{gone.pk}?show=all"),
+      signed_in.get("/folders/#{folder.pk}"), signed_in.get("/starred"), member.get("/unread"), member.get("/starred"),
       signed_in.get("/feeds/new"), signed_in.post("/feeds/new", {"url" => ""}), signed_in.get("/feeds/#{gone.pk}/edit"),
       signed_in.get("/folders/new"), signed_in.get("/folders/#{folder.pk}/edit"), signed_in.get("/opml"),
       signed_in.post("/opml/import"),
@@ -57,5 +68,11 @@ describe "Templates (ADR-0017)" do
       offending_tags(html, nonce).should eq([] of String), response.content[0, 200]
       html.scan(TAG).count { |m| m[0].matches?(/\A<script\b/i) && !attributes(m[0])["src"]?.presence }.should eq 1
     end
+
+    # The sidebar frame alone (ADR-0003) is a fragment without the importmap: no inline script at all.
+    sidebar = signed_in.get("/sidebar?path=/unread")
+    sidebar.status.should eq 200
+    offending_tags(sidebar.content).should eq([] of String)
+    sidebar.content.should_not contain "<html"
   end
 end

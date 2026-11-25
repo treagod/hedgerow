@@ -23,7 +23,7 @@ describe "Sessions (ADR-0023)" do
     browser.jar["hedgerow_session"] = old_key
     response = browser.sign_in("User@Example.test")
     response.status.should eq 302
-    response.headers["Location"].should eq "/settings"
+    response.headers["Location"].should eq "/unread"
 
     new_key = browser.session_key.not_nil!
     new_key.should_not eq old_key

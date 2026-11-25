@@ -1,0 +1,2 @@
+{# Links with data-turbo-frame="modal" load here; the server answers with layouts/modal.html, the `modal` controller shows its <dialog>. #}
+<turbo-frame id="modal" data-controller="modal" data-action="turbo:frame-load->modal#open turbo:before-fetch-response->modal#follow turbo:before-cache@document->modal#reset"></turbo-frame>

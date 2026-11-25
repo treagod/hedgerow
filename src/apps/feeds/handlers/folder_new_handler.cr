@@ -1,6 +1,6 @@
 module Feeds
   class FolderNewHandler < Marten::Handlers::Schema
-    include Accounts::SignedIn
+    include SidebarPage
     http_method_names :get, :post
     schema FolderSchema
     template_name "folders/new.html"

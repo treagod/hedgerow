@@ -23,6 +23,8 @@ describe "Feed models (ADR-0005, ADR-0006, ADR-0018)" do
       {"user_entries_starred_idx", ["user_id", "starred", "published_at"]},
       {"user_entries_feed_idx", ["user_id", "feed_id", "published_at"]},
       {"user_entries_changed_idx", ["user_id", "updated_at"]},
+      {"user_entries_recent_idx", ["user_id", "published_at", "id"]},
+      {"user_entries_unread_feed_idx", ["user_id", "read", "feed_id"]},
     ]
     {Feeds::Entry => ["feed_id", "guid"], Feeds::Folder => ["user_id", "name"], Feeds::Subscription => ["user_id", "feed_id"],
      Feeds::UserEntry => ["user_id", "entry_id"]}.each do |model, columns|
@@ -106,5 +108,28 @@ describe "Feed models (ADR-0005, ADR-0006, ADR-0018)" do
     Feeds::UserEntry.mark_all_read!(user.user_entries.all, up_to).should eq 2
     rows.map(&.reload.read?).should eq [true, true, false]
     rows[2].updated_at!.should be < Time.utc - 1.hour
+  end
+
+  it "leaves every loaded copy of a row in the state the database holds, with its relations" do
+    user = SpecAccounts.create_user("user@example.test")
+    SpecFeeds.user_entry(user, SpecFeeds.entry(SpecFeeds.feed, "e"))
+    # Two requests that loaded the same unread row: the second update finds it already read.
+    first, second = Array.new(2) { user.user_entries.join(:entry).get! }
+    first.mark_read!.should be_true
+    second.mark_read!.should be_false
+    second.read?.should be_true
+    second.star!.should be_true
+    first.star!.should be_false
+    first.starred?.should be_true
+    first.updated_at.should eq first.reload.updated_at # what the database holds
+    first.unstar!.should be_true
+    second.unstar!.should be_false
+    second.starred?.should be_false
+    second.starred_at.should be_nil
+
+    # A change keeps the entry loaded with the row (a reload would drop it: one more query to render it).
+    row = user.user_entries.join(:entry).get!
+    row.mark_unread!.should be_true
+    row.get_related_object_variable(:entry).should_not be_nil
   end
 end

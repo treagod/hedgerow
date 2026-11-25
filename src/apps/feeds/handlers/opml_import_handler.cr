@@ -1,7 +1,7 @@
 module Feeds
   # Imports an uploaded OPML file (at most 2 MB, the request body limit) and shows what it did.
   class OpmlImportHandler < Marten::Handlers::Schema
-    include Accounts::SignedIn
+    include SidebarPage
     http_method_names :post
     schema OpmlSchema
     template_name "feeds/opml.html"

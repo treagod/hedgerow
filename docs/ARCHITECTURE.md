@@ -83,12 +83,12 @@ src/apps/
 src/db/dialect.cr     the only backend-specific SQL (ADR-0005); SQLite PRAGMAs (ADR-0025)
 src/assets/
   css/          tokens.css, layout.css, components.css, reader.css (cascade layers, ADR-0002)
-  js/controllers/  list_state, keyboard (Stage 1); offline, reading_position, swipe (Stage 3)
+  js/controllers/  list_state, keyboard, modal, dropzone (Stage 1); offline, reading_position, swipe (Stage 3)
   js/vendor/    turbo, stimulus (pinned in the importmap)
   fonts/        Inter, Fraunces, Source Serif 4 (WOFF2 + OFL.txt)
   illustrations/  from docs/design-system/illustrations
 src/locales/{en,de}.yml
-src/templates/    layouts/app.html, layouts/auth.html, shared partials
+src/templates/    layouts/app.html (lists), page.html (other pages, with the sidebar), modal.html, auth.html
 spec/             crystal specs, spec/fixtures/ (feeds, pages, opml, xss corpus)
 e2e/              Playwright (ADR-0020)
 bin/              dev, setup, test-all, e2e-server, fixture-server, smoke-container
@@ -240,11 +240,17 @@ one level (ADR-0018).
 | `created_at`, `updated_at` | | `updated_at` changes on every state change (ADR-0018) |
 
 Indexes: (`user_id`, `read`, `published_at`), (`user_id`, `starred`, `published_at`),
-(`user_id`, `feed_id`, `published_at`), (`user_id`, `updated_at`).
+(`user_id`, `feed_id`, `published_at`), (`user_id`, `updated_at`), (`user_id`, `published_at`, `id`)
+for All and Today, (`user_id`, `read`, `feed_id`) so the sidebar counts read the index alone.
+`spec/apps/reader/lists_spec.cr` checks the plan of every list query on both databases: an index
+bounded by the user, and by the cursor where there is one.
 
 Typical queries, all on `user_entries` filtered by `user_id`:
 - Unread list: `read = false ORDER BY published_at DESC, id DESC`, cursor `before=<unix seconds>,<id>`
-  = `published_at < t OR (published_at = t AND id < i)`. On an entry URL: `(read = false OR entry_id = ?)`.
+  = `published_at < t OR (published_at = t AND id < i)`, written as the row-value comparison
+  `(published_at, id) < (t, i)` (`Reader::Queries`): with the OR, both databases walked the user's
+  rows down to the cursor. On an entry URL the open row (or `current=`) is
+  read by itself and merged into the page when it sorts onto it, so the list query keeps its index.
 - Folder list: `feed_id IN (<feed_ids of the folder's subscriptions>)`.
 - Sidebar counts: `SELECT feed_id, COUNT(*) … WHERE user_id = ? AND read = false GROUP BY feed_id`.
 - Today: `published_at >= <start of today in users.time_zone, as UTC>` (ADR-0026).
@@ -272,12 +278,20 @@ Columns are listed in ADR-0022 §9. They reference only `users`, `entries`, `fol
 
 - Shell markup follows `docs/design-system/demo.html` with the class prefix `app-` instead of
   `forage-`, three scroll columns at 1200 px and above, list plus reader from 768 px with the
-  sidebar as a `popover` drawer, one view below 768 px with bottom navigation in lists only.
+  sidebar as a `popover` drawer that slides in, one view below 768 px with bottom navigation in
+  lists only. The bottom navigation holds the four lists; the sidebar opens from the list header.
+- Every signed-in page sits in the shell: settings, admin and the feed and folder forms render
+  `layouts/page.html` (sidebar plus one column) through `Feeds::SidebarPage`.
 - Frames: `sidebar` (lazy reload after state changes), `article_list` (the list and its
-  pagination frames), `article_reader`.
+  pagination frames), `article_reader`, `modal`. The sidebar's "Add a feed", "New folder" and
+  "Import OPML" links target `modal`; for a request with `Turbo-Frame: modal` the same handlers
+  render `layouts/modal.html`, a `<dialog>`. Errors, the feed choice and the OPML report come back
+  into the dialog; a redirect becomes a page visit. Without JavaScript the links open the pages.
+  OPML export is on `/settings` (ADR-0029), not on the import page.
 - Theme: rendered on the server from `users.theme`; signed-out pages read the `hedgerow_theme`
   cookie (ADR-0013). No theme script.
 - Stimulus controllers, Stage 1: `list-state` (selection, read styling, mobile view, sidebar reload, list scroll
   position after Turbo updates), `keyboard` (`j`/`k` next/previous, `s` star, `m` toggle read,
-  `o` open original, `?` help dialog).
+  `o` open original, `?` help dialog), `modal` (shows the `modal` frame's dialog, follows a
+  redirect), `dropzone` (OPML drop box: drag highlight, import on choosing a file).
 - No inline scripts, no inline styles, no inline event handlers (ADR-0017).

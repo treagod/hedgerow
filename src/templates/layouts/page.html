@@ -1,22 +1,21 @@
 {% extend "layouts/base.html" %}
+{# Read state and counts change on the server: Back fetches the page again instead of a stale snapshot. #}
+{% block turbo %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 {% block body %}
-<div class="app-page">
-  <header class="app-page-header">
-    <span class="brand">
-      <img src="{% asset 'illustrations/brand-leaf.svg' %}" alt="" width="27" height="27">
-      <span>{% translate "hedgerow.brand_name" %}</span>
-    </span>
-    <nav class="app-page-nav">
-      <a class="button button-secondary" href="/">{% translate "hedgerow.back_to_reading" %}</a>
-      <form method="post" action="{% url 'sign_out' %}">
-        {% csrf_input %}
-        <button type="submit" class="button button-secondary">{% translate "accounts.sign_out" %}</button>
-      </form>
-    </nav>
-  </header>
+{# Settings, admin and the feed and folder forms in the reading shell: the sidebar, then the page where list and reader would be. #}
+<div class="app-app app-app-page">
+  <aside class="app-sidebar" id="sidebar-drawer" popover aria-label="{% translate 'reader.sidebar.label' %}">
+    {% include "feeds/_sidebar.html" %}
+  </aside>
   <main class="app-page-main">
-    <h1 class="app-page-heading">{% block page_heading %}{% endblock %}</h1>
-    {% block page_content %}{% endblock %}
+    <div class="app-page-inner">
+      <header class="app-page-header">
+        <button type="button" class="icon-button app-sidebar-drawer-trigger" popovertarget="sidebar-drawer" aria-label="{% translate 'reader.sidebar.open' %}">{% lucide "panel-left" %}</button>
+        <h1 class="app-page-heading">{% block page_heading %}{% endblock %}</h1>
+      </header>
+      {% block page_content %}{% endblock %}
+    </div>
   </main>
 </div>
+{% include "layouts/_modal_frame.html" %}
 {% endblock %}

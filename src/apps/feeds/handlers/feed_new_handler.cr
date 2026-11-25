@@ -2,7 +2,7 @@ module Feeds
   # Adds a feed by site or feed URL (ADR-0027). The fetch happens in this request; when discovery
   # finds several feeds, the page offers them as a choice and posts the chosen URL back here.
   class FeedNewHandler < Marten::Handlers::Schema
-    include Accounts::SignedIn
+    include SidebarPage
     http_method_names :get, :post
     schema FeedSchema
     template_name "feeds/new.html"

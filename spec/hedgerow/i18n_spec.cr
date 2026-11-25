@@ -48,7 +48,7 @@ private def literal_text_outside_translate(template_source : String) : String
   stripped = without_blocks
     .gsub(/\{%[\s\S]*?%\}/, "")
     .gsub(/\{\{[\s\S]*?\}\}/, "")
-    .gsub(/<[^>]+>/, "")
+    .gsub(/<[a-zA-Z\/!](?:[^"'<>]|"[^"]*"|'[^']*')*>/, "") # a quoted value may hold ">" (Stimulus "a->b#c")
     .strip
 
   ([stripped] + attr_literals).reject(&.empty?).join(" | ")
@@ -82,6 +82,7 @@ describe "I18n and templates (ADR-0014)" do
     literal_text_outside_translate(%(<img src="/a.svg" alt="Brand">)).should eq "Brand"
     literal_text_outside_translate(%(<img src="/a.svg" alt="">)).should be_empty
     literal_text_outside_translate(%(<button aria-label="{% translate 'a.b' %}"></button>)).should be_empty
+    literal_text_outside_translate(%(<div data-action="turbo:frame-load->list-state#frameLoaded"></div>)).should be_empty
 
     templates = Dir.glob("src/templates/**/*.html") + Dir.glob("src/apps/*/templates/**/*.html")
     templates.should_not be_empty

@@ -1,10 +1,10 @@
-{% extend "layouts/page.html" %}
+{% extend layout %}
 {% block title %}{% translate "feeds.new.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
 {% block page_heading %}{% translate "feeds.new.heading" %}{% endblock %}
 {% block page_content %}
 <section class="app-section">
-  {# A choice is answered with 200, which Turbo Drive does not render for a form: plain submit. #}
-  <form method="post" action="{% url 'feeds:new' %}" class="app-form" data-turbo="false">
+  {# A choice is answered with 200: in the dialog Turbo renders it in the frame; on the page it is a plain submit, Turbo Drive wants a redirect. #}
+  <form method="post" action="{% url 'feeds:new' %}" class="app-form"{% unless modal %} data-turbo="false"{% endunless %}>
     {% csrf_input %}
     {% if any_choices %}
     <fieldset class="app-choices">
@@ -21,8 +21,4 @@
     {% endif %}
   </form>
 </section>
-<ul class="app-link-list">
-  <li><a href="{% url 'opml:index' %}">{% translate "feeds.opml.title" %}</a></li>
-  <li><a href="{% url 'folders:new' %}">{% translate "feeds.folders.new_title" %}</a></li>
-</ul>
 {% endblock %}

@@ -1,0 +1,21 @@
+{% if entry %}
+<div class="app-reader-inner">
+  <div class="app-reader-toolbar">
+    <a class="icon-button app-mobile-back" href="{{ entry.nav.back }}" data-turbo-frame="_top" aria-label="{% translate 'reader.back' %}">{% lucide "arrow-left" %}</a>
+    <nav class="app-reader-actions" aria-label="{% translate 'reader.actions' %}">
+      {% if entry.nav.previous %}<a class="icon-button" href="{{ entry.nav.previous }}" rel="prev" data-turbo-action="advance" aria-label="{% translate 'reader.previous' %}">{% lucide "chevron-up" %}</a>{% endif %}
+      {% if entry.nav.next %}<a class="icon-button" href="{{ entry.nav.next }}" rel="next" data-turbo-action="advance" aria-label="{% translate 'reader.next' %}">{% lucide "chevron-down" %}</a>{% endif %}
+      {% if entry.url %}<a class="icon-button" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer" aria-label="{% translate 'reader.original' %}">{% lucide "external-link" %}</a>{% endif %}
+    </nav>
+  </div>
+  <div class="reader-source">{% if entry.feed_url %}<a href="{{ entry.feed_url }}" data-turbo-frame="_top">{{ entry.source }}</a>{% else %}<span class="app-meta-part">{{ entry.source }}</span><span class="app-meta-part">{% translate "reader.unsubscribed" %}</span>{% endif %}</div>
+  <h1 class="reader-title" id="reader-title"{% if entry.lang %} lang="{{ entry.lang }}"{% endif %}>{{ entry.title }}</h1>
+  <p class="reader-byline">{% if entry.byline.author %}<span class="app-meta-part">{{ entry.byline.author }}</span>{% endif %}<time class="app-meta-part" datetime="{{ entry.byline.iso }}">{{ entry.byline.date }}</time></p>
+  <div class="reader-copy"{% if entry.lang %} lang="{{ entry.lang }}"{% endif %}>
+    {% if entry.body.content %}{{ entry.body.content|safe }}{% elsif entry.body.summary %}<p>{{ entry.body.summary }}</p>{% endif %}
+  </div>
+  {% unless entry.body.content %}<p class="app-reader-note">{% translate "reader.no_content" %}</p>{% endunless %}
+</div>
+{% else %}
+<div class="app-reader-empty"><p>{% translate "reader.choose" %}</p></div>
+{% endif %}

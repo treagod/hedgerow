@@ -124,7 +124,7 @@ module Feeds
       return if feed.active?
 
       since = feed.last_fetched_at || feed.updated_at!
-      date = I18n.l(since.in(Time::Location.load(user.time_zone!)), format: :long)
+      date = Hedgerow::Dates.absolute(since, Time::Location.load(user.time_zone!))
       raise Error.new("feeds.subscribe.gone", I18n.t("feeds.subscribe.gone", date: date))
     end
   end

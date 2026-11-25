@@ -1,4 +1,4 @@
-{% extend "layouts/page.html" %}
+{% extend layout %}
 {% block title %}{% translate "feeds.edit.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
 {% block page_heading %}{% translate "feeds.edit.heading" %}{% endblock %}
 {% block page_content %}
@@ -54,21 +54,5 @@
     <button type="submit" class="button button-secondary">{% translate "feeds.edit.refresh" %}</button>
   </form>
   {% endunless %}
-</section>
-
-<section class="app-section app-section-danger" aria-labelledby="unsubscribe-heading">
-  <h2 class="app-section-heading" id="unsubscribe-heading">{% translate "feeds.edit.unsubscribe_heading" %}</h2>
-  <form method="post" action="{% url 'feeds:unsubscribe' id: subscription.pk %}" class="app-form">
-    {% csrf_input %}
-    <p class="app-section-text">{% translate "feeds.edit.unsubscribe_body" %}</p>
-    <button type="button" class="button app-button-danger" popovertarget="unsubscribe-confirm">{% translate "feeds.edit.unsubscribe" %}</button>
-    <div id="unsubscribe-confirm" class="app-popover" popover>
-      <p>{% translate "feeds.edit.unsubscribe_confirm" %}</p>
-      <div class="app-popover-actions">
-        <button type="button" class="button button-secondary" popovertarget="unsubscribe-confirm" popovertargetaction="hide">{% translate "feeds.edit.cancel" %}</button>
-        <button type="submit" class="button app-button-danger">{% translate "feeds.edit.unsubscribe_submit" %}</button>
-      </div>
-    </div>
-  </form>
 </section>
 {% endblock %}

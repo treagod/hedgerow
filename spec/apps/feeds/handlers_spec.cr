@@ -66,6 +66,13 @@ describe "Feed and folder pages" do
     subscription.reload.title.should be_nil # the feed's own title
     subscription.folder_id.should be_nil
 
+    # Saved in the dialog: back to the feed's list, which shows the new name and folder.
+    response = browser.post("/feeds/#{subscription.pk}/edit", {"title" => "Dialog", "folder_id" => folder.pk.to_s}, headers: {"Turbo-Frame" => "modal"})
+    response.headers["Location"].should eq "/feeds/#{subscription.pk}"
+    subscription.reload.title.should eq "Dialog"
+    subscription.folder_id.should eq folder.pk
+    browser.post("/feeds/#{subscription.pk}/edit", {"title" => "Feed title", "folder_id" => ""}).status.should eq 302
+
     other = Feeds::Folder.create!(user: SpecAccounts.create_user("other@example.test"), name: "Theirs")
     response = browser.post("/feeds/#{subscription.pk}/edit", {"title" => "", "folder_id" => other.pk.to_s})
     response.status.should eq 422
@@ -106,10 +113,17 @@ describe "Feed and folder pages" do
     end
   end
 
-  it "unsubscribes" do
+  it "unsubscribes after a confirmation page" do
     user, browser = signed_in
     subscription = SpecFeeds.subscribe(user, SpecFeeds.feed)
-    browser.get("/feeds/#{subscription.pk}/edit").content.should contain "popovertarget=\"unsubscribe-confirm\""
+    browser.get("/feeds/#{subscription.pk}/edit").content.should_not contain "/unsubscribe" # its own dialog, from the list header
+    browser.get("/feeds/#{subscription.pk}").content.should contain %(href="/feeds/#{subscription.pk}/unsubscribe" aria-label="Unsubscribe" data-turbo-frame="modal")
+    confirm = browser.get("/feeds/#{subscription.pk}/unsubscribe")
+    confirm.status.should eq 200
+    confirm.content.should contain %(action="/feeds/#{subscription.pk}/unsubscribe")
+    confirm.content.should contain %(href="/feeds/#{subscription.pk}") # Cancel, back to the list
+    browser.get("/feeds/#{subscription.pk}/unsubscribe", headers: {"Turbo-Frame" => "modal"}).content.should contain %(formmethod="dialog")
+    user.subscriptions.all.exists?.should be_true # GET only asks
     browser.post("/feeds/#{subscription.pk}/unsubscribe").headers["Location"].should eq "/"
     user.subscriptions.all.exists?.should be_false
   end
@@ -129,8 +143,19 @@ describe "Feed and folder pages" do
     browser.post("/folders/#{folder.pk}/edit", {"name" => "Other"}).status.should eq 422
     browser.post("/folders/#{folder.pk}/edit", {"name" => "Daily"}).headers["Location"].should eq "/folders/#{folder.pk}/edit?saved=1"
     folder.reload.name.should eq "Daily"
+    # Renamed in the dialog: back to the folder's list, which shows the new name.
+    response = browser.post("/folders/#{folder.pk}/edit", {"name" => "Morning"}, headers: {"Turbo-Frame" => "modal"})
+    response.headers["Location"].should eq "/folders/#{folder.pk}"
+    folder.reload.name.should eq "Morning"
 
     subscription = SpecFeeds.subscribe(user, SpecFeeds.feed, folder: folder)
+    browser.get("/folders/#{folder.pk}/edit").content.should_not contain "/delete" # its own dialog, from the list header
+    browser.get("/folders/#{folder.pk}").content.should contain %(href="/folders/#{folder.pk}/delete" aria-label="Delete folder" data-turbo-frame="modal")
+    confirm = browser.get("/folders/#{folder.pk}/delete")
+    confirm.status.should eq 200
+    confirm.content.should contain %(action="/folders/#{folder.pk}/delete")
+    confirm.content.should contain %(href="/folders/#{folder.pk}") # Cancel, back to the list
+    user.folders.all.filter(pk: folder.pk).exists?.should be_true  # GET only asks
     browser.post("/folders/#{folder.pk}/delete").headers["Location"].should eq "/"
     user.folders.all.filter(pk: folder.pk).exists?.should be_false
     subscription.reload.folder_id.should be_nil
@@ -143,6 +168,36 @@ describe "Feed and folder pages" do
     response.status.should eq 422
     response.content.should contain "You have 200 folders, the most there can be."
     user.folders.all.count.should eq 200
+  end
+
+  it "answers a `modal` frame request with the form in a dialog, the page with the sidebar otherwise" do
+    user = SpecAccounts.create_user("ada@example.test")
+    browser = Browser.new.sign_in_as(user)
+    subscription = SpecFeeds.subscribe(user, SpecFeeds.feed)
+    folder = Feeds::Folder.create!(user: user, name: "News")
+    {"/feeds/new", "/folders/new", "/opml", "/feeds/#{subscription.pk}/edit", "/feeds/#{subscription.pk}/unsubscribe",
+     "/folders/#{folder.pk}/edit", "/folders/#{folder.pk}/delete"}.each do |path|
+      response = browser.get(path)
+      response.status.should eq(200), path
+      response.headers["Vary"]?.to_s.should contain("Turbo-Frame") # one URL, two answers: caches must keep both
+      response.headers["Cache-Control"].should eq "no-store"
+      page = response.content
+      page.should contain(%(<turbo-frame id="sidebar"))
+      page.should contain(%(<turbo-frame id="modal"))
+      page.should_not contain("<dialog")
+
+      response = browser.get(path, headers: {"Turbo-Frame" => "modal"})
+      response.headers["Vary"]?.to_s.should contain("Turbo-Frame")
+      response.headers["Cache-Control"].should eq "no-store"
+      frame = response.content
+      frame.should contain(%(<dialog class="app-modal"))
+      frame.should_not contain(%(<turbo-frame id="sidebar"))
+      frame.should_not contain("<html")
+    end
+    # In the dialog Turbo renders the feed choice and the OPML report (200); on the page it cannot.
+    browser.get("/feeds/new").content.should contain(%(data-turbo="false"))
+    browser.get("/feeds/new", headers: {"Turbo-Frame" => "modal"}).content.should_not contain(%(data-turbo="false"))
+    browser.get("/opml").content.should_not contain("/opml/export")
   end
 
   it "imports an uploaded OPML file and exports the subscriptions" do
@@ -174,7 +229,10 @@ describe "Feed and folder pages" do
     other = SpecAccounts.create_user("other@example.test")
     subscription = SpecFeeds.subscribe(other, SpecFeeds.feed)
     folder = Feeds::Folder.create!(user: other, name: "Theirs")
-    {"/feeds/#{subscription.pk}/edit", "/folders/#{folder.pk}/edit"}.each { |path| browser.get(path).status.should eq(404), path }
+    {"/feeds/#{subscription.pk}/edit", "/feeds/#{subscription.pk}/unsubscribe", "/folders/#{folder.pk}/edit", "/folders/#{folder.pk}/delete"}.each do |path|
+      browser.get(path).status.should eq(404), path
+      browser.get(path, headers: {"Turbo-Frame" => "modal"}).status.should eq(404), path
+    end
     {"/feeds/#{subscription.pk}/edit", "/feeds/#{subscription.pk}/refresh", "/feeds/#{subscription.pk}/unsubscribe",
      "/folders/#{folder.pk}/edit", "/folders/#{folder.pk}/delete"}.each do |path|
       browser.post(path, {"title" => "Mine", "name" => "Mine"}).status.should eq(404), path

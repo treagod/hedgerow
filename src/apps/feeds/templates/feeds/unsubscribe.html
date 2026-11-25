@@ -1,0 +1,16 @@
+{% extend layout %}
+{% block title %}{% translate "feeds.edit.unsubscribe_heading" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block page_heading %}{% translate "feeds.edit.unsubscribe_heading" %}{% endblock %}
+{% block page_content %}
+<section class="app-section app-section-danger">
+  <form method="post" action="{% url 'feeds:unsubscribe' id: subscription.pk %}" class="app-form">
+    {% csrf_input %}
+    <p class="app-section-text">{% translate "feeds.edit.unsubscribe_body" %}</p>
+    <p>{% translate "feeds.edit.unsubscribe_confirm" %}</p>
+    <div class="app-popover-actions">
+      {% if modal %}<button type="submit" formmethod="dialog" class="button button-secondary">{% translate "feeds.edit.cancel" %}</button>{% else %}<a class="button button-secondary" href="{% url 'feeds:show' id: subscription.pk %}">{% translate "feeds.edit.cancel" %}</a>{% endif %}
+      <button type="submit" class="button app-button-danger">{% translate "feeds.edit.unsubscribe_submit" %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

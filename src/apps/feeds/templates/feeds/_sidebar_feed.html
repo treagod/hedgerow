@@ -1,0 +1,1 @@
+<a class="nav-link" href="{{ feed.url }}"{% if feed.current %} aria-current="page"{% endif %}><span class="app-nav-label">{{ feed.title }}</span>{% if feed.problem %}{% lucide "triangle-alert" class: "app-feed-problem" aria_label: problem_label %}{% endif %}{% if feed.count > 0 %}<span class="nav-count">{{ feed.count }}</span>{% endif %}</a>

@@ -78,6 +78,13 @@ module Feeds
         [now, now, limit], {Int64, String})
     end
 
+    UNREAD_COUNTS = "SELECT feed_id, COUNT(*) FROM user_entries WHERE user_id = ? AND read = FALSE GROUP BY feed_id"
+
+    # The user's unread rows per feed, for the sidebar (ARCHITECTURE "Typical queries").
+    def self.unread_counts(user_id : Int64) : Hash(Int64, Int64)
+      query(UNREAD_COUNTS, [user_id], {Int64, Int64}).to_h
+    end
+
     UNREFERENCED_ENTRY = "NOT EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = entries.id) " \
                          "AND entries.last_seen_at < (SELECT f.last_parsed_at FROM feeds f WHERE f.id = entries.feed_id)"
     UNUSED_FEED = "NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.feed_id = feeds.id) " \

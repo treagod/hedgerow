@@ -52,7 +52,7 @@ describe "Registration (ADR-0004)" do
         browser.get("/sign-up").content.should contain(%(name="password"))
         response = sign_up(browser, "  New@Example.TEST ")
         response.status.should eq 302
-        response.headers["Location"].should eq "/settings"
+        response.headers["Location"].should eq "/unread"
 
         user = Accounts::User.get!(email: "new@example.test")
         user.admin?.should be_false

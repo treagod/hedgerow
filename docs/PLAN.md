@@ -511,24 +511,84 @@ Gate: `bin/test-all`.
   - axe and screenshots: `unread`, `entry`, `starred-empty`, `no-feeds`, `unread-empty`,
     `drawer-open` (tablet and phone).
 
-- [ ] `layouts/app.html` from `demo.html` (prefix `app-`), three breakpoints, sidebar as `popover`
+Gate passed (2026-11-25, rerun on the final tree after the owner's UI changes, the review fixes and the owner's answers below, including the settings dialogs): `bin/test-all` — SQLite 428 examples (2 min 18 s), PostgreSQL 428 examples (2 min 2 s), Playwright 359 passed (296 SQLite + 63 PostgreSQL), 26 skipped (19 + 7: the drawer test at 1200 px and wider, the two dialog tests, OPML-close and session-expiry tests without JavaScript, the no-JavaScript form test with it), 0 failed, none flaky; `bin/smoke-container` — passed, image 114 MB. The run before the review fixes: 426 / 426 examples, 329 passed. First run: SQLite 419, PostgreSQL 419, Playwright 269 passed. The screenshots of every project were reviewed; what they showed and was fixed: the visually hidden "Unread" text of the cards stretched the document below the shell (`.app-app` is now `position: relative`), the drawer button, close button and phone back link showed on desktops (their show/hide rules moved to `@layer utilities`), the RSS `author` e-mail form in the fixture (now `dc:creator`).
+
+
+Review (two Codex reviewers, 2026-11-25; reports in `tmp/reviews/`). Each fixed bug has a spec that failed on the code before the fix:
+- Back restored Turbo's snapshot from before the open: stale unread dots and counts (both reviewers). `layouts/app.html` and `layouts/page.html` send `<meta name="turbo-cache-control" content="no-cache">`; without JavaScript the browser reused its stored copy the same way, so `Reader::ListPage` and `Feeds::SidebarPage` send `Cache-Control: no-store` (personal pages; the Stage 3 service worker caches through its own Cache API, ADR-0021). `shell.spec` opens an article and the next one, then goes Back twice without a reload (failed with 9 instead of 8 in `desktop-light` and `no-js-desktop`).
+- An entry URL with a malformed `before=` marked the entry read before answering 400 (both): the cursor is parsed first (`entry_spec`).
+- The cursor `published_at < t OR (published_at = t AND id < i)` gave both databases only `user_id` as the index bound, so later pages and neighbours walked the user's rows down to the cursor. It is now the row-value comparison `(published_at, id) < (t, i)` in `Reader::Queries` (raw SQL, so in a `queries.cr`); same order and rows. `lists_spec` checks every later page, next and previous of all eight lists (two-feed folder, tied timestamps) with `Dialect.seeks?`, and that the OR form fails it.
+- The sidebar counts read every row of the user (SQLite: `user_entries_feed_idx (user_id=?)`): new index `user_entries_unread_feed_idx (user_id, read, feed_id)`, checked with `Dialect.index_only?` on both databases. `Feeds::Sidebar.build` groups the feeds by folder once instead of once per folder.
+- Two requests opening the same unread row: the second kept `read = false` in memory and rendered the card unread; a successful change also reloaded the row and dropped its loaded entry and feed. `UserEntry#change` now sets the new state on the loaded row either way, keeps its relations, and stores `updated_at` in milliseconds so the loaded value equals the stored one (`models_spec`).
+- A card click after the session ended showed Turbo's "Content missing": `list-state` handles `turbo:frame-missing` and shows the response as the page (`shell.spec`). A `turbo-visit-control` meta on the sign-in layout was tried first and dropped: it turned a wrong password's re-rendered form into a reload.
+- Closing the dialog after an OPML import left "No feeds yet" on the page: the report is a `changed` target of the `modal` controller, which reloads the page when such a dialog closes (`shell.spec`).
+- `/feeds/new`, `/folders/new` and `/opml` answer differently for the `modal` frame: `Vary: Turbo-Frame` (`handlers_spec`).
+- The folder toggle was 30 px wide; the design system asks for 40 × 40 px targets (`shell.spec` measures it).
+- Specs made stronger without a bug behind them: every list with several rows in an order that is neither insertion nor id order, a folder of two feeds, the 404 matrix over all six lists with real ids, `?show=all` and the `Turbo-Frame` header, a foreign `current=` and `/sidebar?path=`, the Unsubscribed reader from Starred and All; frame `GET` marks read, frame `GET` with a prefetch header and `HEAD` (405) do not, a repeat `GET` keeps `updated_at`; paging and neighbours over 32 equal timestamps across the page boundary; Today's start worked out by hand for five instants including both zones' DST changes (`spec/hedgerow/dates_spec.cr`), with `Scope.state(user, kind, now)` taking the day once per request; card times in English and German; hostile feed values from `Feeds::Ingest` to the page (escaped titles, author, feed and folder names; stored HTML clean; both proxied images decode to their originals; `lang`; the CSP on list, folder, reader and sidebar); column geometry instead of a visible count, `:popover-open`, the reader frame request with the page kept, the read card's computed style, the artwork after opening the drawer; Unread and an entry in the page walk (`unread-page`, `entry-page`); add feed, new folder and OPML import submitted as pages without JavaScript.
+
+Questions for the owner, and the owner's answers (2026-11-25):
+- After opening A and then B, the live list still shows A (dimmed) where a reload of B's URL does not. **Kept** (owner): reconciling the list on every open would move the cards, lose the scroll position and the pages loaded below. ADR-0003 is amended to say so, along with the other readings of this phase (prefetch, no-store, `/sidebar?path=`, the merged open row, the row-value cursor).
+- An entry that sorts onto a later page is not current in the first page's list (Next from the 30th entry, or its deep link): ADR-0003 lists the scope's first page on an entry URL and lets the pagination frame carry `current=` (1.5). The neighbours themselves cross the page boundary (specced).
+- With the System theme and JavaScript off, browsers ignore `loading="lazy"`, so both landscapes load. **Accepted** (owner): without JavaScript the second image (about 2 KB) is the price; ADR-0013 carries a dated correction.
+- Collapsed folders open again when the sidebar frame reloads. **Accepted for now** (owner); a stored state is a Phase 1.5 box.
+- `list-state`'s `turbo:frame-missing` page visit: ADR-0002's line for `list-state` **amended** (owner).
+- Marten selects every column of `entries` for the cards, including `content_html`: Marten has no column deferral, only `pluck`; bounded at 30 rows. Worth revisiting when Stage 2 adds full text.
+- An open costs the sidebar counts twice (the full page and the `/sidebar` reload), as ADR-0003 prescribes.
+- Template hashes with more than 8 keys rendered empty (Marten's `Template::Value` had no `hash`). **Patched** (owner): `src/ext/marten_template_value_hash.cr` gives it the hash that agrees with its `==`; `spec/hedgerow/template_value_hash_spec.cr` (12 keys, failed before the patch). The upstream issue text is in `docs/upstream/marten-template-value-hash.md`, not filed yet.
+
+Deviations and readings:
+- Entry links never prefetch: `data-turbo-prefetch="false"` on the `article_list` and `article_reader` frames. Turbo 8.0.23 reuses a hover prefetch's response for the click, and that request carries `X-Sec-Purpose: prefetch`, so opening would never mark read. The three exemptions of ADR-0003 are implemented and specced (`entry_spec`); scope links still prefetch.
+- The sidebar frame reloads from `/sidebar?path=<page>` (ADR-0003 wrote `src="/sidebar"`, now amended): the frame needs the page to mark the current list and to give the theme form its `next`.
+- The theme form in the sidebar posts a hidden `next`; `ThemeHandler` follows it only for a local path (`/…`, not `//`, no backslash or control character), otherwise `/settings?saved=1` as before (`settings_spec`).
+- The drawer is the `popover` attribute (ADR-0002) instead of demo.html's script (`data-drawer-open`): opened from the list header and the phone's "Feeds" tab, closed by its button, Escape, or any navigation.
+- The sidebar flags a gone (inactive) feed too, not only one with 10 failures.
+- No count next to the list title (demo.html shows one): it would go stale after a frame navigation; the sidebar has the counts.
+- Links demo.html does not have, so the 1.3 pages are reachable: "New folder" in the sidebar, a settings icon on feed and folder lists (their edit pages), "Import OPML" in the no-feeds empty state.
+- Folders are `<details>`, but the folder link is outside the `<summary>`: a summary must not contain a link (axe `nested-interactive`). The summary is a chevron toggle labelled "Feeds in <name>" over the left edge of the folder row.
+- The list query has no `OR entry_id = ?`: the open row (or `current=`) is read by itself and merged into the page when it sorts onto it, so the list keeps its index. Rows and order are ADR-0003's "the scope's rows, or the open entry" (ARCHITECTURE updated).
+- `before=` is parsed (400 when malformed) already, because `current=` is tested on a later page; the "Load more" link is 1.5.
+- The "·" between card meta parts comes from CSS `::before`: the i18n spec counts literal characters in templates.
+- `spec/hedgerow/i18n_spec.cr` strips tags with quoted attribute values intact; it cut Stimulus's `data-action="turbo:frame-load->list-state#frameLoaded"` at the `>`.
+- The shared e2e theme users' feed pages use the new synthetic `spec/fixtures/feeds/shell.xml`; `atom.xml`'s thumbnails on `feeds.example` make the image proxy answer 404 (correctly), which `watchErrors` counts.
+- Sign-in and sign-up land on `/unread`; `/` redirects there.
+
+Notes for later phases:
+- Template hashes and NamedTuples may have any number of keys through `src/ext/marten_template_value_hash.cr` (Marten's `Template::Value` has no `hash` of its own; delete the patch when it does). Empty strings and empty arrays are true in `{% if %}`: pass `nil` or a Bool.
+- Routes: `/<scope:scope>` (`scopes:list`, `scopes:entry`) with the `scope` route parameter (`unread|starred|today|all`, `src/apps/reader/routes.cr`), `feeds:show` / `feeds:entry` and `folders:show` / `folders:entry` in the existing maps, `sidebar`, `root`. No `/entries` map yet: 1.5 creates it with its first `/entries/<id>/…` route.
+- `Reader::ListPage` is the shell concern (`ScopeHandler` < `Template`, `FeedHandler` and `FolderHandler` < `RecordDetail`); it renders `layouts/app.html` with `scope`, `cards`, `empty`, `entry`, `sidebar`, `mobile_view` and `page_title`. `Reader::Scope` holds a list's rows: `rows`, `page_query(before)`, `page(before, extra)`, `next_query`, `previous_query`, `url`, `entry_url`; `Scope.key(row)` is the cursor `{published_at, user_entries.id}`.
+- 1.5 pagination: the "Load more" frame must carry `current=` and `show=all` from the page it sits on; `ListPage#before` already parses `before=`.
+- 1.5 star, mark unread and mark all read must refresh the card and the sidebar too: `list-state` reloads the sidebar frame (`/sidebar?path=`) only after an `article_reader` frame load.
+- Shell pages are `Cache-Control: no-store` and have no Turbo snapshot (`turbo-cache-control: no-cache`): Back always renders from the server. `list-state` also handles `turbo:frame-missing` (a full page visit with the response), as ADR-0002 now says.
+- Plan checks: `Hedgerow::DB::Dialect.plan`, `full_scan?`, `seeks?` (the cursor bounds the index range) and `index_only?`; PostgreSQL is asked with sequential and bitmap scans off. `SpecPlans.count_sql` gives a query set's `COUNT` SQL. A new cursor query goes through `Reader::Queries::OLDER`/`NEWER`.
+- Redirect back to a page: reuse `ThemeHandler#local_path?` for any `next` parameter.
+- Every new list query goes into `lists_spec`'s plan check: `Hedgerow::DB::Dialect.full_scan?(sql, args)` (SQLite `EXPLAIN QUERY PLAN`; PostgreSQL `EXPLAIN` with `enable_seqscan` off, which must show an `Index Cond` on `user_id`) and `SpecPlans.sql(query_set, limit)`.
+- `checkA11y` waits for running animations first: axe measured the danger button in a dialog still fading in (3.99:1 against a half-transparent background; the settled colours pass).
+- Dates only through `Hedgerow::Dates` (`card`, `absolute`, `start_of_today`); the user's zone is `Time::Location.load(user.time_zone!)`.
+- Shell CSS: show/hide rules for shell controls live in `@layer utilities`, because `components` (`.icon-button`) sets `display` after `layout`.
+- E2E: `openFresh(browser, testInfo, label)` is a fresh account with the project's theme (use it whenever a test changes read or star state), `openWith(browser, testInfo, storageState)` a second browser of the same user, `submitForm(page, formPage, action, form)` a form post with its CSRF token. `spec/fixtures/feeds/shell.xml` has 12 items, three thumbnails on the fixture server, newest first "The quiet rewards of getting outside".
+- UI changes after the 1.4 gate (owner's feedback, 2026-11-25), already built: settings, admin and the feed and folder pages render in the shell (`layouts/page.html` with the sidebar, `Feeds::SidebarPage`); "Add a feed", "New folder" and "Import OPML" open in a `<dialog>` through the `modal` frame (`layouts/modal.html`, controller `modal`, ADR-0002 amended); the OPML page only imports, with a drop box (controller `dropzone`), and export moved to `/settings` "Your data"; the theme switch is three submit buttons (`aria-pressed`), no "Apply"; "Sign out" is in the sidebar; the phone's bottom navigation lists the four scopes instead of a "Feeds" button; the drawer slides in and out (CSS transitions, `@starting-style`); the sidebar's tagline sits above the landscape, which ends on the bottom edge. Second round (owner, after the review): the list header of a feed or folder has two icon links that open dialogs, settings (`settings`: rename and move, "Fetch now", which answers in the dialog) and unsubscribe or delete folder (`trash-2`, its own confirmation); without JavaScript they are pages (`/feeds/<id>/unsubscribe` and `/folders/<id>/delete` answer GET with the confirmation). Saving in the dialog ends on the list; on the page it stays with "Saved.". ADR-0002 amended.
+- 1.5 focus after Turbo updates: include the dialog. `showModal()` focuses the first field and closing returns focus to the link, but after a successful dialog form the `modal` controller's page visit leaves the focus on `<body>`, and a 422 or the OPML report replaces the `<dialog>` (focus goes to its first control again).
+- 1.5 `e2e/feeds.spec.ts`: add feed, the choice between discovered feeds and OPML import run in the dialog with JavaScript and on the pages without it (`no-js-*`); OPML export is the "Export OPML" button on `/settings`. `e2e/shell.spec.ts` already covers the dialog happy paths and Escape.
+- 1.5 keyboard: the `?` help dialog can reuse `.app-modal`; Escape already closes the add-feed dialog, so the `keyboard` controller must ignore keys while a dialog is open. With the drawer's slide-in, no-JS Playwright clicks need `openDrawer(page)` (waits for the transition).
+
+- [x] `layouts/app.html` from `demo.html` (prefix `app-`), three breakpoints, sidebar as `popover`
       below 1200 px, bottom navigation below 768 px
-- [ ] `feeds/_sidebar.html` (scopes with counts, folders as `<details>`, feeds with counts and the
+- [x] `feeds/_sidebar.html` (scopes with counts, folders as `<details>`, feeds with counts and the
       problem flag from 10 failures, add-feed and OPML links, settings link, theme form, landscape
       artwork light and dark) and the `/sidebar` route for frame reloads
-- [ ] `src/apps/feeds/queries.cr` for the sidebar counts
-- [ ] `reader/_list.html` (frame `article_list`, first 30 entries, filter chips "Unread" and "All"
+- [x] `src/apps/feeds/queries.cr` for the sidebar counts
+- [x] `reader/_list.html` (frame `article_list`, first 30 entries, filter chips "Unread" and "All"
       for feeds and folders), `reader/_card.html` (unread dot, title, feed, relative time,
       summary, optional thumbnail through `/img/` with `aspect-ratio` and lazy loading; no stock
       image when there is none)
-- [ ] `reader/_reader.html` (frame `article_reader`: title, feed, author, date, toolbar with the
+- [x] `reader/_reader.html` (frame `article_reader`: title, feed, author, date, toolbar with the
       link to the original, previous and next links (ADR-0003), content with `lang`, images
       through `Reader::ImageURL.rewrite`; empty state). Star and mark-unread buttons come in 1.5
-- [ ] Empty states with `empty-feeds.svg`, `empty-inbox.svg`, `empty-saved.svg`
-- [ ] Routes and handlers from ADR-0003; mark read on open with the prefetch exemptions; the open
+- [x] Empty states with `empty-feeds.svg`, `empty-inbox.svg`, `empty-saved.svg`
+- [x] Routes and handlers from ADR-0003; mark read on open with the prefetch exemptions; the open
       entry stays in its list; 404 outside a feed or folder scope
-- [ ] Stimulus `list-state` controller (ADR-0003)
-- [ ] Date and relative-time helper with locale and the user's time zone (ADR-0014, 0026); "Today"
+- [x] Stimulus `list-state` controller (ADR-0003)
+- [x] Date and relative-time helper with locale and the user's time zone (ADR-0014, 0026); "Today"
       in the user's zone
 
 > **Prompt:** Implement Phase 1.4 of docs/PLAN.md. Read AGENTS.md, docs/ARCHITECTURE.md,
@@ -559,11 +619,12 @@ for every project.
   scroll position after opening an entry.
 - `e2e/feeds.spec.ts`: add a fixture feed by site URL, choose between two discovered feeds, rename,
   move to a folder, refresh, OPML import (fixture file) and export (download parses as OPML),
-  unsubscribe through the popover.
+  unsubscribe through its dialog.
 - `e2e/no-js.spec.ts` (`no-js-*` projects): sign in, add feed, open entry, star, mark unread, mark
   all read, sign out (ADR-0020).
 - `e2e/pages.spec.ts`: every page so far (sign-in, sign-up, unread, entry, starred, today, all,
-  feed, folder, every empty state, drawer open, add feed, feed edit, folder edit, OPML, settings,
+  feed, folder, every empty state, drawer open, add feed, feed edit, feed unsubscribe, folder edit,
+  folder delete, OPML, settings,
   admin users, admin invitations, 404) in every project: axe passes, screenshot written.
 
 - [ ] Forms and handlers: `/entries/<id>/star`, `/unstar`, `/unread`, `/read` and
@@ -576,6 +637,10 @@ for every project.
 - [ ] Stimulus `keyboard` controller and its help `<dialog>`
 - [ ] Browser coverage for the feed pages from 1.3
 - [ ] `e2e/pages.spec.ts` complete for Stage 1
+- [ ] Folders remember collapsed or expanded on the server (owner, 2026-11-25): a `folders` column,
+      a `POST` toggle that works without JavaScript (CSRF, redirect back), the sidebar renders `open`
+      from it; specced in `handlers_spec` and in `e2e/reading.spec.ts` (collapsed stays collapsed
+      after opening an entry and after a reload)
 
 > **Prompt:** Implement Phase 1.5 of docs/PLAN.md. Read AGENTS.md, docs/ARCHITECTURE.md and
 > ADR-0002, 0003, 0006, 0020 and 0028 first. Build each action as a form that works without JavaScript

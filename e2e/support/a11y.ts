@@ -9,6 +9,9 @@ export async function checkA11y(page: Page, testInfo: TestInfo): Promise<void> {
     return;
   }
 
+  // A dialog or drawer still fading in mixes its colours with the page: axe would measure those.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))));
+
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();

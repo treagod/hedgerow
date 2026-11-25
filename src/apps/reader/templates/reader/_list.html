@@ -1,0 +1,27 @@
+{% if empty %}
+<div class="empty-state">
+  {% if empty == "no_feeds" %}
+  <img src="{% asset 'illustrations/empty-feeds.svg' %}" alt="" width="320" height="210">
+  <h2>{% translate "reader.empty.no_feeds.heading" %}</h2>
+  <p>{% translate "reader.empty.no_feeds.body" %}</p>
+  <p class="app-empty-actions">
+    <a class="button" href="{% url 'feeds:new' %}" data-turbo-frame="modal">{% translate "reader.sidebar.add_feed" %}</a>
+    <a class="button button-secondary" href="{% url 'opml:index' %}" data-turbo-frame="modal">{% translate "reader.empty.no_feeds.import" %}</a>
+  </p>
+  {% elsif empty == "starred" %}
+  <img src="{% asset 'illustrations/empty-saved.svg' %}" alt="" width="320" height="210">
+  <h2>{% translate "reader.empty.starred.heading" %}</h2>
+  <p>{% translate "reader.empty.starred.body" %}</p>
+  {% elsif empty == "unread" %}
+  <img src="{% asset 'illustrations/empty-inbox.svg' %}" alt="" width="320" height="210">
+  <h2>{% translate "reader.empty.unread.heading" %}</h2>
+  <p>{% translate "reader.empty.unread.body" %}</p>
+  {% else %}
+  <img src="{% asset 'illustrations/empty-inbox.svg' %}" alt="" width="320" height="210">
+  <h2>{% translate "reader.empty.other.heading" %}</h2>
+  <p>{% translate "reader.empty.other.body" %}</p>
+  {% endif %}
+</div>
+{% else %}
+{% for card in cards %}{% include "reader/_card.html" %}{% endfor %}
+{% endif %}

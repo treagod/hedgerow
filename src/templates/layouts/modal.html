@@ -1,0 +1,11 @@
+{# The answer to a `modal` frame request (Feeds::SidebarPage): the page's heading and content in a <dialog>, nothing else. #}
+<turbo-frame id="modal">
+  <dialog class="app-modal" aria-labelledby="modal-heading" closedby="any" data-action="close->modal#reset">
+    <h2 class="app-modal-heading" id="modal-heading">{% block page_heading %}{% endblock %}</h2>
+    {% block page_content %}{% endblock %}
+    {# Last in the dialog, so the first field gets the focus; CSS puts it in the corner. #}
+    <form method="dialog" class="app-modal-close">
+      <button type="submit" class="icon-button" aria-label="{% translate 'hedgerow.close' %}">{% lucide "x" %}</button>
+    </form>
+  </dialog>
+</turbo-frame>

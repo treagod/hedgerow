@@ -21,6 +21,8 @@ module Feeds
     db_index :user_entries_starred_idx, field_names: [:user, :starred, :published_at]
     db_index :user_entries_feed_idx, field_names: [:user, :feed, :published_at]
     db_index :user_entries_changed_idx, field_names: [:user, :updated_at]
+    db_index :user_entries_recent_idx, field_names: [:user, :published_at, :id] # All and Today (ADR-0003)
+    db_index :user_entries_unread_feed_idx, field_names: [:user, :read, :feed]  # the sidebar counts, from the index alone
 
     # Each returns whether the row changed; an unchanged row keeps its `updated_at`.
     def mark_read! : Bool
@@ -44,9 +46,12 @@ module Feeds
       rows.filter(read: false, id__lte: up_to).update(read: true, updated_at: Time.utc).to_i64
     end
 
+    # Either way the row now holds the new state: unchanged means another request got there first.
+    # Its relations stay loaded (a reload would drop them).
     private def change(row : Marten::DB::Query::Set(UserEntry), &)
-      changed = row.update(yield Time.utc) == 1
-      reload if changed
+      values = yield Time.unix_ms(Time.utc.to_unix_ms) # what both databases store
+      changed = row.update(values) == 1
+      values.each { |name, value| set_field_value(name, value) if changed || name != :updated_at }
       changed
     end
   end

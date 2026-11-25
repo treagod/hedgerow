@@ -30,11 +30,22 @@ The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo a
 - **CSS before JS.** Use nesting, `:has()`, container queries, cascade layers, `<dialog>`, the
   `popover` attribute and view transitions before reaching for a controller. Concretely: the
   sidebar drawer on tablet and phone is a `popover`; confirmation prompts are `popover` elements
-  opened with `popovertarget`, which needs no JavaScript (a modal `<dialog>` does); light and dark
+  opened with `popovertarget`, which needs no JavaScript (a modal `<dialog>` does), except that
+  deleting a folder and unsubscribing confirm in their own `modal` dialog (a page without
+  JavaScript); light and dark
   artwork is chosen in CSS; the theme of signed-out pages comes from a cookie (ADR-0013).
 - **Stimulus only where the platform has no answer.** The complete list for Stage 1 is:
-  `list-state` (selection highlight and list scroll after a frame navigation, sidebar reload),
-  `keyboard` (`j`/`k`/`s`/`m`/`o` shortcuts and `?`, which opens the shortcut help `<dialog>`).
+  `list-state` (selection highlight and list scroll after a frame navigation, sidebar reload, and a
+  full page visit when a frame answer has no matching frame, such as the sign-in page after the
+  session ended),
+  `keyboard` (`j`/`k`/`s`/`m`/`o` shortcuts and `?`, which opens the shortcut help `<dialog>`),
+  `modal` (shows the `<dialog>` the server sends into the `modal` frame: add feed, new folder, OPML
+  import, feed settings, unsubscribe, folder settings and delete folder open in a dialog; a redirect
+  ends the dialog with a page visit, except one back to the dialog's own page, which stays in it;
+  without JavaScript the same links open the page) and `dropzone`
+  (the OPML drop box marks a dragged file and imports as soon as a file is chosen; the file input
+  itself takes the drop). `modal` and `dropzone` were added at the owner's request (2026-11-25), as
+  were the settings dialogs and the `list-state` page visit (Phase 1.4 review).
   Stage 3 adds `offline`, `reading-position` and `swipe`. A new controller needs a line in this ADR.
 - **CSS layout**: three files as in the design system, `tokens.css`, `layout.css`, `components.css`,
   plus `reader.css` for article content, declared in cascade layers

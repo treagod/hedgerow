@@ -2,6 +2,10 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-25 (Phase 1.4 review): with JavaScript off, browsers ignore `loading="lazy"`, so
+a `system` user without JavaScript downloads both artwork files (about 2 KB extra). Accepted by the
+owner; see the artwork bullet.
+
 ## Context
 The design system's `theme_controller.js` sets the theme after the page has loaded, so a user who
 chose "dark" on a light system sees a light flash on every load.
@@ -22,7 +26,8 @@ chose "dark" on a light system sees a light flash on every load.
 - **Artwork**: the sidebar landscape exists in a light and a dark file. For an explicit theme only
   the matching `<img>` is rendered. For `system` both are in the markup, **both** with
   `loading="lazy"`, and CSS hides the one that does not match `prefers-color-scheme`; a hidden lazy
-  image is not fetched.
+  image is not fetched. Without JavaScript `loading="lazy"` is ignored and both files load
+  (owner's decision, 2026-11-25: accepted).
 - `<meta name="theme-color">` is rendered twice with `media="(prefers-color-scheme: …)"` for
   `system`, once for an explicit choice.
 

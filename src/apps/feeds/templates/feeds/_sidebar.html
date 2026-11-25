@@ -1,0 +1,55 @@
+{# The `sidebar` frame (ADR-0003): reloaded from /sidebar after a frame navigation. #}
+<turbo-frame id="sidebar" class="app-sidebar-frame" target="_top" data-list-state-target="sidebar">
+  <div class="app-sidebar-main">
+    <div class="app-sidebar-brand">
+      <a class="brand" href="{% url 'scopes:list' scope: 'unread' %}"><img src="{% asset 'illustrations/brand-leaf.svg' %}" alt="" width="27" height="27">{% translate "hedgerow.brand_name" %}</a>
+      <button type="button" class="icon-button app-sidebar-close" popovertarget="sidebar-drawer" popovertargetaction="hide" aria-label="{% translate 'reader.sidebar.close' %}">{% lucide "arrow-left" %}</button>
+    </div>
+    <nav aria-label="{% translate 'reader.sidebar.library' %}">
+      {% for link in sidebar.scopes %}
+      <a class="nav-link" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{% lucide link.icon %}<span class="app-nav-label">{{ link.label }}</span>{% if link.count > 0 %}<span class="nav-count">{{ link.count }}</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+    {% if sidebar.any_feeds %}
+    <h2 class="sidebar-section-title" id="sidebar-feeds">{% translate "reader.sidebar.feeds" %}</h2>
+    <nav class="nav-group" aria-labelledby="sidebar-feeds">
+      {% translate "reader.sidebar.problem" as problem_label %}
+      {% for folder in sidebar.folders %}
+      {# A summary cannot hold a link: the folder link comes first, the toggle sits on its left edge. #}
+      <div class="app-folder">
+        <a class="nav-link" href="{{ folder.url }}"{% if folder.current %} aria-current="page"{% endif %}>{% lucide "folder" %}<span class="app-nav-label">{{ folder.name }}</span>{% if folder.count > 0 %}<span class="nav-count">{{ folder.count }}</span>{% endif %}</a>
+        <details open>
+          <summary>{% lucide "chevron-down" %}<span class="app-visually-hidden">{% translate "reader.sidebar.folder_feeds" name: folder.name %}</span></summary>
+          {% for feed in folder.feeds %}{% include "feeds/_sidebar_feed.html" %}{% endfor %}
+        </details>
+      </div>
+      {% endfor %}
+      {% for feed in sidebar.feeds %}{% include "feeds/_sidebar_feed.html" %}{% endfor %}
+    </nav>
+    {% endif %}
+    <div class="app-sidebar-links">
+      {# A dialog with JavaScript (layouts/modal.html), the page without. #}
+      <a class="nav-link" href="{% url 'feeds:new' %}" data-turbo-frame="modal">{% lucide "plus" %}{% translate "reader.sidebar.add_feed" %}</a>
+      <a class="nav-link" href="{% url 'folders:new' %}" data-turbo-frame="modal">{% lucide "folder-plus" %}{% translate "reader.sidebar.new_folder" %}</a>
+      <a class="nav-link" href="{% url 'opml:index' %}" data-turbo-frame="modal">{% lucide "upload" %}{% translate "reader.sidebar.opml" %}</a>
+      <a class="nav-link" href="{% url 'settings:index' %}"{% if sidebar.settings %} aria-current="page"{% endif %}>{% lucide "settings" %}{% translate "reader.sidebar.settings" %}</a>
+      <form method="post" action="{% url 'sign_out' %}">
+        {% csrf_input %}
+        <button type="submit" class="nav-link">{% lucide "log-out" %}{% translate "accounts.sign_out" %}</button>
+      </form>
+    </div>
+  </div>
+  <div class="app-sidebar-footer">
+    {% include "accounts/_theme_form.html" with return_to=sidebar.return_to %}
+    <p class="sidebar-illustration-label">{% translate "reader.sidebar.tagline" %}</p>
+    {# ADR-0013: an explicit theme gets only its own artwork; `system` gets both, CSS shows one. Last, so it sits on the bottom edge. #}
+    {% if theme == "dark" %}
+    <img class="sidebar-illustration" src="{% asset 'illustrations/sidebar-landscape-dark.svg' %}" alt="" width="300" height="118" loading="lazy">
+    {% elsif theme == "light" %}
+    <img class="sidebar-illustration" src="{% asset 'illustrations/sidebar-landscape-light.svg' %}" alt="" width="300" height="118" loading="lazy">
+    {% else %}
+    <img class="sidebar-illustration app-landscape-light" src="{% asset 'illustrations/sidebar-landscape-light.svg' %}" alt="" width="300" height="118" loading="lazy">
+    <img class="sidebar-illustration app-landscape-dark" src="{% asset 'illustrations/sidebar-landscape-dark.svg' %}" alt="" width="300" height="118" loading="lazy">
+    {% endif %}
+  </div>
+</turbo-frame>

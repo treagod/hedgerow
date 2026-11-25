@@ -1,5 +1,8 @@
+require "../../feeds/sidebar" # Feeds::SidebarPage: ./apps/** loads accounts before feeds
+
 module Accounts
   class AdminUsersHandler < Marten::Handlers::RecordList
+    include Feeds::SidebarPage
     http_method_names :get
     model User
     ordering :email # unique, so a total order
