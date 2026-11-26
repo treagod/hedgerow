@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "container.spec.ts", // bin/smoke-container runs it against the image (e2e/container.config.ts)
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

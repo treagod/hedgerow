@@ -34,6 +34,7 @@ module Fetching
 
     # Ticks every 10 s until `stop`.
     def run : Nil
+      Log.info { "Fetching due feeds every #{TICK.total_seconds.to_i} s in this process" }
       cleanup_at = Time.instant + CLEANUP_AFTER
       until @stopping
         logged("tick") { tick }

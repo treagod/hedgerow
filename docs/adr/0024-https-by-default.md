@@ -2,6 +2,18 @@
 
 Status: Accepted (2026-11-17). HTTPS by default decided by the owner on 2026-11-17.
 
+Corrected 2026-11-26 (Phase 1.6, owner's decision): Meridian neither pins nor documents the subnet of the
+`meridian-proxy` network its Caddy uses, so there is no value to preset. The Meridian examples
+write the host's actual subnet into the Podman secret `HEDGEROW_TRUSTED_PROXIES` in a `before_start`
+hook (docs/upstream/meridian-proxy-subnet.md).
+
+Corrected 2026-11-26 (Phase 1.6 review, owner's decision): `deploy/compose.yml` gives Caddy a fixed address in
+the pinned subnet (`172.28.53.10`) and sets `HEDGEROW_TRUSTED_PROXIES` to that address, not to the
+subnet, so no other container on the network (PostgreSQL) is believed. The Meridian examples keep
+the `meridian-proxy` subnet: Caddy's address there changes when Meridian recreates its container,
+and every page would answer 403 until the next deploy. The README says that other apps behind the
+same Meridian Caddy are trusted too.
+
 ## Context
 Session cookies, CSRF checks and the service worker (Stage 3) need HTTPS. Most self-hosters will
 not configure a proxy by hand. A cookie marked `Secure` that a browser receives over plain HTTP is

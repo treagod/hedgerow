@@ -2,6 +2,10 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-26 (Phase 1.6, owner's decision): `DATABASE_PASSWORD` is renamed
+`HEDGEROW_DATABASE_PASSWORD`. Meridian passes a Podman secret to the container under its own name (no
+rename step), so the unprefixed name would have broken the prefix rule below.
+
 ## Context
 Anyone must be able to self-host Hedgerow. The owner deploys with Meridian on rootless Podman.
 
@@ -32,7 +36,7 @@ Anyone must be able to self-host Hedgerow. The owner deploys with Meridian on ro
 | `HEDGEROW_TRUSTED_PROXIES` | empty | IPs and CIDRs whose `X-Forwarded-For` / `-Proto` are believed (ADR-0017) |
 | `HEDGEROW_INSECURE_HTTP` | `false` | Serve production over plain HTTP: no `Secure` cookies, no HSTS, warning at start (ADR-0024) |
 | `DATABASE_URL` | SQLite in `/app/data` | ADR-0005 |
-| `DATABASE_PASSWORD` | unset | Password for a PostgreSQL URL without one |
+| `HEDGEROW_DATABASE_PASSWORD` | unset | Password for a PostgreSQL URL without one |
 | `HEDGEROW_REGISTRATION` | `invite` | `open`, `invite`, `closed` (ADR-0004) |
 | `HEDGEROW_WORKER` | `inline` | `inline` or `external` (ADR-0007) |
 | `HEDGEROW_MIGRATE_ON_START` | `true` | Apply migrations when the server starts |

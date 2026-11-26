@@ -1,0 +1,93 @@
+# Hedgerow with Meridian (https://meridian-deploy.dev), PostgreSQL variant (ADR-0016): role `web`
+# behind Meridian's Caddy, role `worker` running the fetch loop, PostgreSQL as an accessory.
+# For SQLite see deploy.example.yml.
+#
+# 1. cp .meridian/deploy.postgres.example.yml .meridian/deploy.yml   (git-ignored) and replace
+#    192.0.2.10 and rss.example.com (also in the hook below) with your server and domain.
+# 2. podman build -t localhost/hedgerow:latest .            (Meridian does not build images)
+# 3. meridian server bootstrap --host 192.0.2.10              (a fresh server, see Meridian's quickstart)
+#    meridian secret gen HEDGEROW_SECRET_KEY
+#    meridian secret gen HEDGEROW_DATABASE_PASSWORD
+#    meridian setup
+#    meridian accessory start hedgerow-postgres
+#    meridian deploy
+# 4. Create the first admin as README.md shows ("Run it with Meridian"): `meridian exec` has no
+#    terminal, so the password goes in through --password-stdin instead of an echoing prompt.
+# HEDGEROW_TRUSTED_PROXIES is written by the first hook on every deploy, so `meridian check` reports
+# it missing until the first deploy has run.
+service: hedgerow
+image: localhost/hedgerow:latest
+
+servers:
+  web:
+    hosts:
+      - 192.0.2.10
+    proxy:
+      host: rss.example.com
+      ssl: true
+      app_port: 8000
+      healthcheck:
+        path: /health # exempt from the HTTPS rule: Meridian probes it over plain HTTP (ADR-0024)
+  worker:
+    hosts:
+      - 192.0.2.10
+    cmd: /app/bin/manage worker
+
+# Meridian gives every role the same environment; the worker command ignores the two worker settings.
+env:
+  clear:
+    HEDGEROW_ALLOWED_HOSTS: rss.example.com
+    HEDGEROW_WORKER: external
+    HEDGEROW_MIGRATE_ON_START: "false"
+    DATABASE_URL: postgres://hedgerow@hedgerow-postgres:5432/hedgerow
+  secret:
+    - HEDGEROW_SECRET_KEY
+    - HEDGEROW_DATABASE_PASSWORD
+    - HEDGEROW_TRUSTED_PROXIES
+
+ssh:
+  user: deploy
+
+transfer:
+  mode: stream
+
+accessories:
+  hedgerow-postgres:
+    image: docker.io/library/postgres:18.3-alpine
+    host: 192.0.2.10
+    network: hedgerow # the service network; both roles join it
+    volumes:
+      - hedgerow-pgdata:/var/lib/postgresql
+    env:
+      clear:
+        POSTGRES_DB: hedgerow
+        POSTGRES_USER: hedgerow
+        POSTGRES_PASSWORD_FILE: /run/secrets/HEDGEROW_DATABASE_PASSWORD
+    secrets:
+      - HEDGEROW_DATABASE_PASSWORD
+    ready:
+      cmd: ["pg_isready", "-q", "-h", "127.0.0.1", "-U", "hedgerow", "-d", "hedgerow"] # TCP: the first start serves the socket only
+
+hooks:
+  remote:
+    before_start:
+      # Meridian's Caddy reaches the app over the `meridian-proxy` network, whose subnet Podman picks
+      # per host (Meridian pins none: docs/upstream/meridian-proxy-subnet.md). Hedgerow believes
+      # X-Forwarded-For and -Proto only from that subnet (ADR-0017, ADR-0024), so this hook writes
+      # it into the Podman secret the app reads as HEDGEROW_TRUSTED_PROXIES before the app starts.
+      # The subnet also holds the other apps Meridian proxies on this host; they are trusted too.
+      # No network found: `secret create` refuses the empty input, the hook fails, the deploy stops.
+      - roles: [web]
+        command: >-
+          podman network inspect meridian-proxy --format '{{range .Subnets}}{{.Subnet}},{{end}}'
+          | podman secret create --replace HEDGEROW_TRUSTED_PROXIES -
+      # Migrations run once per deploy, before the new web container starts (ADR-0016). Hooks run on
+      # the host without the app's environment, so the command passes what bin/manage needs.
+      - roles: [web]
+        command: >-
+          podman run --rm --network=hedgerow
+          -e HEDGEROW_ALLOWED_HOSTS=rss.example.com
+          -e DATABASE_URL=postgres://hedgerow@hedgerow-postgres:5432/hedgerow
+          --secret HEDGEROW_SECRET_KEY,type=env,target=HEDGEROW_SECRET_KEY
+          --secret HEDGEROW_DATABASE_PASSWORD,type=env,target=HEDGEROW_DATABASE_PASSWORD
+          localhost/hedgerow:latest /app/bin/manage migrate

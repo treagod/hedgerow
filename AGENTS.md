@@ -41,6 +41,10 @@ with [Meridian](https://meridian-deploy.dev/) or as a single container.
   data directory outside the repository and never go into it.
 - A bug or gap found in a dependency gets a patch in `src/ext/` (with a spec) and an issue draft in
   `docs/upstream/` plus a line in its README; the owner files them. Never open upstream issues or PRs.
+- Podman and Docker: remove only containers, volumes, networks and images this session created,
+  by name or ID checked first. Never `prune`, never remove by pattern or date, and never mount an
+  existing volume into `run --rm` (it deletes anonymous volumes, even read-only). Other projects'
+  data lives on the same machine.
 - Don't edit `docs/agent-experiment.md`; the reviewer keeps the experiment log.
 - Don't commit, push or deploy unless the owner asks in that session.
 

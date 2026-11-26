@@ -67,7 +67,7 @@ RUN crystal eval ' \
   File.write("src/manifest.json", manifest.to_json) \
 '
 
-FROM docker.io/library/alpine:3.22
+FROM docker.io/library/alpine:3.22.8
 
 WORKDIR /app
 ENV MARTEN_ENV=production

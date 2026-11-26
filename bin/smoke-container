@@ -1,140 +1,566 @@
 #!/usr/bin/env bash
+# Builds the image and checks it from the outside (ADR-0016, ADR-0024; PLAN Phases 1.0 and 1.6):
+#   single   one container, SQLite, HEDGEROW_INSECURE_HTTP=true; restart; plain HTTP refused without it
+#   compose  deploy/compose.yml over HTTPS (Caddy's local CA for localhost)
+#   worker   the same with HEDGEROW_WORKER=external and a second container running bin/manage worker
+#   upgrade  a database of the previous release, with rows in every table, migrated by this one while
+#            the previous release still serves it, on SQLite and PostgreSQL, behind a TLS proxy; then
+#            README.md's backup and restore, and going back to the previous release
+# Usage: bin/smoke-container [single|compose|worker|upgrade ...]   (default: all four, in this order)
+# SMOKE_UPGRADE_FROM  the release the upgrade starts from (default 820c8d2, Phase 1.4; later a tag)
+# SMOKE_PORT, SMOKE_HTTP_PORT, SMOKE_HTTPS_PORT, SMOKE_TLS_PORT  host ports (18000, 8080, 8443, 18443)
+# Needs Podman with `podman compose`, Node 20+ (Playwright) and openssl. One run at a time (a lock in
+# tmp/). Removes its containers, their volumes and its network on success and failure; the images stay
+# as a build cache.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 IMAGE="localhost/hedgerow:smoke"
-CONTAINER="hedgerow-smoke-$$"
-VOLUME="hedgerow-smoke-data-$$"
+NET="hedgerow-smoke"
+FIXTURES="hedgerow-fixtures" # the name HEDGEROW_ALLOWED_PRIVATE_NETWORKS lists (ADR-0009)
+SINGLE="hedgerow-smoke-single"
+VOLUME="hedgerow-smoke-data"
+UPGRADE="hedgerow-smoke-upgrade"
+UPGRADE_VOLUME="hedgerow-smoke-upgrade-data"
+UPGRADE_PG="hedgerow-smoke-pg"
+TLS="hedgerow-smoke-tls"
+PROJECT="hedgerow-smoke-compose"
+SQLITE_IMAGE="localhost/hedgerow-smoke-sqlite3:3.22.8"
+CADDY_IMAGE="docker.io/library/caddy:2.11.7-alpine"   # the image deploy/compose.yml uses
+POSTGRES_IMAGE="docker.io/library/postgres:18.3-alpine" # the image deploy/compose.yml uses
+UPGRADE_FROM="${SMOKE_UPGRADE_FROM:-820c8d2}"
 PORT="${SMOKE_PORT:-18000}"
+TLS_PORT="${SMOKE_TLS_PORT:-18443}"
+WORK="$ROOT/tmp/smoke"
+LOCK="$ROOT/tmp/smoke.lock"
+STEPS="${*:-single compose worker upgrade}"
 
-cleanup() {
-  podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  podman volume rm -f "$VOLUME" >/dev/null 2>&1 || true
+fail() { echo "ERROR: $*" >&2; exit 1; }
+
+# A second run would remove this one's containers: take the lock first, or take over a dead run's.
+mkdir -p "$ROOT/tmp"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null && fail "bin/smoke-container is already running (pid $holder)"
+  rm -rf "$LOCK"
+  mkdir "$LOCK"
+fi
+echo $$ >"$LOCK/pid"
+
+# Fresh secrets and a fresh admin password per run; exported for deploy/compose.yml and passed to
+# containers by name (-e NAME).
+PASSWORD="$(openssl rand -hex 16)"
+HEDGEROW_SECRET_KEY="$(openssl rand -hex 32)"
+HEDGEROW_DATABASE_PASSWORD="$(openssl rand -hex 24)"
+export HEDGEROW_SECRET_KEY HEDGEROW_DATABASE_PASSWORD
+export HEDGEROW_DOMAIN=localhost
+export HEDGEROW_HTTP_PORT="${SMOKE_HTTP_PORT:-8080}"
+export HEDGEROW_HTTPS_PORT="${SMOKE_HTTPS_PORT:-8443}"
+export HEDGEROW_ALLOWED_PRIVATE_NETWORKS="$FIXTURES"
+
+compose() { podman compose -p "$PROJECT" -f deploy/compose.yml "$@"; }
+
+cleanup() { # -v: also the anonymous volumes of /app/data and PostgreSQL's data directory
+  podman rm -f -v "$SINGLE" "$SINGLE-strict" "$UPGRADE" "$UPGRADE_PG" "$TLS" "$FIXTURES" >/dev/null 2>&1 || true
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
+  podman volume rm -f "$VOLUME" "$UPGRADE_VOLUME" >/dev/null 2>&1 || true
+  podman network rm -f "$NET" >/dev/null 2>&1 || true
+  rm -rf "$WORK"
 }
-trap cleanup EXIT
+cleanup # what an interrupted run left behind
+trap 'cleanup; rm -rf "$LOCK"' EXIT
+VOLUMES_BEFORE="$(podman volume ls -q | sort)"
+
+major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+[[ "$major" -ge 20 ]] || fail "Playwright needs Node 20 or later (found $(node -v 2>/dev/null || echo none); with nvm: nvm use)"
+ports=()
+for step in $STEPS; do
+  case "$step" in
+    single) ports+=("$PORT") ;;
+    compose | worker) ports+=("$HEDGEROW_HTTP_PORT" "$HEDGEROW_HTTPS_PORT") ;;
+    upgrade) ports+=("$TLS_PORT") ;;
+    *) fail "unknown step $step (single, compose, worker, upgrade)" ;;
+  esac
+done
+for port in "${ports[@]}"; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    fail "port $port is in use; choose others with SMOKE_PORT, SMOKE_HTTP_PORT, SMOKE_HTTPS_PORT, SMOKE_TLS_PORT"
+  fi
+done
+
+# Polls <url> until it answers "ok"; with a container name, fails as soon as that container stops.
+wait_ok() {
+  for _ in $(seq 1 120); do
+    if [[ -n "${2:-}" && "$(podman inspect -f '{{.State.Running}}' "$2" 2>/dev/null || echo false)" != "true" ]]; then
+      podman logs "$2" >&2 || true
+      fail "$2 exited"
+    fi
+    [[ "$(curl -ksS --max-time 2 "$1" 2>/dev/null || true)" == "ok" ]] && return 0
+    sleep 0.5
+  done
+  [[ -n "${2:-}" ]] && podman logs "$2" >&2
+  fail "timed out waiting for $1 to answer ok"
+}
+
+# e2e/container.spec.ts: <@tag> <base URL> <e-mail> [NAME=value ...]
+playwright() {
+  env SMOKE_URL="$2" SMOKE_EMAIL="$3" SMOKE_PASSWORD="$PASSWORD" "${@:4}" \
+    npx playwright test -c e2e/container.config.ts --grep "$1"
+}
+
+address() { podman inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$1"; }
+
+# <query> <fetcher> [<web>]: the fixture server saw the feed <query> fetched twice, when it was added
+# and, after the spec pressed "Fetch now", by the container <fetcher>. The fetch loop runs in
+# <fetcher> and, when it is a separate worker, not in <web>.
+worker_fetched() {
+  local ip lines from name
+  ip="$(address "$2")"
+  name="$(podman inspect -f '{{.Name}}' "$2")"
+  grep -q "Fetching due feeds" <<<"$(podman logs "$2" 2>&1)" || fail "$name runs no fetch loop"
+  if [[ -n "${3:-}" ]] && grep -q "Fetching due feeds" <<<"$(podman logs "$3" 2>&1)"; then
+    fail "$(podman inspect -f '{{.Name}}' "$3") runs a fetch loop although HEDGEROW_WORKER=external"
+  fi
+  for _ in $(seq 1 60); do
+    lines="$(podman logs "$FIXTURES" 2>&1 | grep -F "\"uri\":\"/rss2.xml?$1\"" || true)"
+    if [[ "$(grep -c . <<<"$lines" || true)" -ge 2 ]]; then
+      from="$(sed -n 2p <<<"$lines" | grep -oE '"remote_ip":"[^"]+"' | cut -d'"' -f4)"
+      [[ "$from" == "$ip" ]] || fail "the fetch after \"Fetch now\" came from $from, not from $name ($ip)"
+      echo "    $name fetched /rss2.xml?$1 again after \"Fetch now\""
+      return 0
+    fi
+    sleep 1
+  done
+  podman logs "$FIXTURES" >&2
+  fail "no second fetch of /rss2.xml?$1 within 60 s"
+}
+
+# The proxy's addresses are trusted: no request reached Hedgerow from an unlisted peer (ADR-0017).
+proxy_trusted() {
+  if grep -q "not listed in HEDGEROW_TRUSTED_PROXIES" <<<"$1"; then
+    fail "Hedgerow ignored X-Forwarded-For from its proxy: $(grep "not listed" <<<"$1")"
+  fi
+}
+
+# Hedgerow counts the client address Caddy sends, not Caddy's (the sign-in rate limit, ADR-0017):
+# POSTs from Caddy's container straight to Hedgerow use up the limit of Caddy's address; one through
+# Caddy from the same container (Caddy sends 127.0.0.1) still gets past it to the CSRF check. The
+# host is no second client: behind rootless port forwarding Caddy sees its connections as its own.
+client_from_proxy() { # <Caddy container> <Hedgerow's host:port>
+  local out=""
+  for _ in $(seq 1 10); do
+    out="$(podman exec "$1" wget -qO /dev/null --header "Host: localhost" --header "X-Forwarded-Proto: https" \
+      --post-data '' "http://$2/sign-in" 2>&1 || true)"
+    [[ "$out" == *" 429 "* ]] && break
+  done
+  [[ "$out" == *" 429 "* ]] || fail "POST /sign-in from Caddy's container never reached the rate limit: $out"
+  out="$(podman exec "$1" wget -qO /dev/null --post-data '' https://localhost/sign-in 2>&1 || true)"
+  [[ "$out" == *" 403 "* ]] ||
+    fail "a POST through Caddy did not get past the rate limit ($out): Hedgerow did not use the client address Caddy sent"
+  echo "    Hedgerow counts the client address Caddy sends, not Caddy's"
+}
+
+# The secrets and backups README.md has the operator write next to the repository stay out of every
+# build context: Podman and Docker both read .dockerignore (Podman prefers a .containerignore).
+[[ ! -e .containerignore ]] || fail ".containerignore would hide .dockerignore from Podman"
+for path in .env deploy/ hedgerow.env backups/; do
+  grep -qxF "$path" .dockerignore 2>/dev/null || fail ".dockerignore does not keep $path out of the build context"
+done
 
 echo "==> Building container image ($IMAGE)..."
 podman build -f Containerfile -t "$IMAGE" .
 
-echo "==> Creating fresh volume ($VOLUME) and starting read-only container..."
-podman volume create "$VOLUME" >/dev/null
-podman run -d \
-  --name "$CONTAINER" \
-  --read-only \
-  --tmpfs /tmp \
-  -v "${VOLUME}:/app/data" \
-  -p "127.0.0.1:${PORT}:8000" \
-  -e HEDGEROW_SECRET_KEY="smoke-test-secret-key" \
-  -e HEDGEROW_ALLOWED_HOSTS="127.0.0.1,localhost" \
-  -e HEDGEROW_INSECURE_HTTP=true \
-  "$IMAGE" >/dev/null
-
-echo "==> Waiting for http://127.0.0.1:${PORT}/health..."
-ready=0
-for _ in $(seq 1 60); do
-  if ! podman container exists "$CONTAINER" || [[ "$(podman inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)" != "true" ]]; then
-    echo "ERROR: Container exited prematurely. Logs:" >&2
-    podman logs "$CONTAINER" >&2 || true
-    exit 1
-  fi
-  body="$(curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/health" 2>/dev/null || true)"
-  if [[ "$body" == "ok" ]]; then
-    ready=1
-    break
-  fi
-  sleep 0.5
-done
-
-if [[ "$ready" -ne 1 ]]; then
-  echo "ERROR: Timed out waiting for /health to answer 'ok'. Logs:" >&2
-  podman logs "$CONTAINER" >&2 || true
-  exit 1
-fi
-echo "    /health answered: ok"
-
-echo "==> Checking non-root process user..."
-uid="$(podman exec "$CONTAINER" id -u)"
-if [[ "$uid" == "0" ]]; then
-  echo "ERROR: Container is running as root (uid 0)" >&2
-  exit 1
-fi
-echo "    container uid: $uid (non-root)"
-
-echo "==> Checking the Stimulus controllers directory..."
-if ! podman exec "$CONTAINER" test -d /app/src/assets/js/controllers; then
-  echo "ERROR: Stimulus controllers directory missing (importmap would pin nothing)" >&2
-  exit 1
-fi
-echo "    /app/src/assets/js/controllers present"
-
-echo "==> Fetching /sign-in and every asset it loads..."
-base="http://127.0.0.1:${PORT}"
-expect() { # <path> <content-type prefix>: 200 with that content type, or fail
-  local out
-  out="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "${base}$1")"
-  if [[ "${out%% *}" != "200" || "${out#* }" != "$2"* ]]; then
-    echo "ERROR: GET $1 answered '${out}', expected 200 $2" >&2
-    exit 1
-  fi
-  echo "    200 ${out#* } $1"
-}
-attr_values() { # <html> <regex matching a tag> <attribute>
-  grep -oE "$2" <<<"$1" | grep -oE "$3=\"[^\"]+\"" | sed -E 's/^[a-z]+="(.*)"$/\1/'
-}
-
-expect /sign-in text/html
-sign_in_html="$(curl -fsS "${base}/sign-in")"
-grep -q "Sign in to hedgerow" <<<"$sign_in_html"
-
-stylesheets="$(attr_values "$sign_in_html" '<link rel="stylesheet"[^>]*>' href)"
-preloaded_fonts="$(attr_values "$sign_in_html" '<link rel="preload"[^>]*as="font"[^>]*>' href)"
-scripts="$(attr_values "$sign_in_html" '<(script|link rel="modulepreload")[^>]*>' '(src|href)')"
-[[ "$(wc -l <<<"$stylesheets")" -eq 4 && "$(wc -l <<<"$preloaded_fonts")" -eq 2 && -n "$scripts" ]] || {
-  echo "ERROR: expected 4 stylesheets, 2 preloaded fonts and the module scripts in /sign-in" >&2
-  exit 1
-}
-
-css_fonts=""
-for url in $stylesheets; do
-  expect "$url" text/css
-  for rel in $(curl -fsS "${base}${url}" | grep -oE 'url\("?\.\./[^")]+' | sed -E 's/^url\("?\.\.\///'); do
-    css_fonts+="/assets/${rel}"$'\n'
-  done
-done
-[[ "$(grep -c '\.woff2$' <<<"$css_fonts")" -eq 6 ]] || { echo "ERROR: expected 6 fonts in the collected CSS" >&2; exit 1; }
-for url in $(sort -u <<<"$css_fonts"); do expect "$url" font/woff2; done
-for url in $preloaded_fonts; do
-  expect "$url" font/woff2
-  grep -qxF "$url" <<<"$css_fonts" || { echo "ERROR: preloaded $url is not the URL the CSS uses" >&2; exit 1; }
-done
-for url in $scripts; do expect "$url" text/javascript; done
-
-echo "==> Creating the first admin as the README says..."
-grep -q "This instance is not set up yet" <<<"$sign_in_html"
-printf 'smoke synthetic passphrase\n' |
-  podman exec -i "$CONTAINER" /app/bin/manage create_admin admin@example.test --password-stdin >/dev/null
-# No pipes into grep -q: it stops reading early and pipefail turns that into SIGPIPE.
-grep -q 'name="password"' <<<"$(curl -fsS "${base}/sign-in")"
-grep -q "HEDGEROW_INSECURE_HTTP is set" <<<"$(podman logs "$CONTAINER" 2>&1)"
-echo "    create_admin works; /sign-in shows the form; the plain-HTTP warning is logged"
-
-podman exec "$CONTAINER" test -r /usr/share/zoneinfo/zone.tab # the time-zone list (ADR-0026)
-podman exec "$CONTAINER" test -r /app/cache/marten-lucide/1.37.0.json
-podman exec "$CONTAINER" test ! -e /app/cache/crystal
-podman exec "$CONTAINER" test ! -e /app/cache/shards
-podman exec "$CONTAINER" /app/bin/manage migrate --help >/dev/null
-podman exec "$CONTAINER" test -f /app/LICENSE
-podman exec "$CONTAINER" test -f /app/THIRD_PARTY_NOTICES.md
-echo "    Lucide cache readable, no build caches in image, /app/LICENSE and /app/THIRD_PARTY_NOTICES.md present"
-
 echo "==> Verifying production boot refuses missing HEDGEROW_SECRET_KEY..."
 missing_secret_out="$(podman run --rm "$IMAGE" 2>&1 || true)"
-if ! echo "$missing_secret_out" | grep -q "HEDGEROW_SECRET_KEY"; then
-  echo "ERROR: Container without HEDGEROW_SECRET_KEY did not fail naming the variable: $missing_secret_out" >&2
-  exit 1
-fi
+grep -q "HEDGEROW_SECRET_KEY" <<<"$missing_secret_out" ||
+  fail "a container without HEDGEROW_SECRET_KEY did not fail naming the variable: $missing_secret_out"
 echo "    missing HEDGEROW_SECRET_KEY rejected cleanly"
 
-echo "==> Container smoke test passed."
+echo "==> Starting the fixture feeds ($FIXTURES, $CADDY_IMAGE file-server) on network $NET..."
+mkdir -p "$WORK"
+podman network create "$NET" >/dev/null
+podman create --name "$FIXTURES" --network "$NET" "$CADDY_IMAGE" \
+  caddy file-server --root /srv --listen :80 --access-log >/dev/null
+podman cp spec/fixtures/feeds/. "$FIXTURES:/srv/" # a copy: no bind mount, no SELinux labels
+podman start "$FIXTURES" >/dev/null
+
+single() {
+  echo "==> [single] One container, fresh volume, read-only, SQLite, HEDGEROW_INSECURE_HTTP=true..."
+  podman volume create "$VOLUME" >/dev/null
+  podman run -d --name "$SINGLE" --network "$NET" \
+    --read-only --tmpfs /tmp \
+    -v "${VOLUME}:/app/data" \
+    -p "127.0.0.1:${PORT}:8000" \
+    -e HEDGEROW_SECRET_KEY \
+    -e HEDGEROW_ALLOWED_HOSTS="127.0.0.1,localhost" \
+    -e HEDGEROW_ALLOWED_PRIVATE_NETWORKS \
+    -e HEDGEROW_INSECURE_HTTP=true \
+    "$IMAGE" >/dev/null
+  base="http://127.0.0.1:${PORT}"
+  wait_ok "$base/health" "$SINGLE"
+  echo "    /health answered: ok"
+
+  uid="$(podman exec "$SINGLE" id -u)"
+  [[ "$uid" != "0" ]] || fail "the container runs as root (uid 0)"
+  echo "    container uid: $uid (non-root)"
+  podman exec "$SINGLE" test -d /app/src/assets/js/controllers ||
+    fail "Stimulus controllers directory missing (importmap would pin nothing)"
+
+  echo "==> [single] Fetching /sign-in and every asset it loads..."
+  expect() { # <path> <content-type prefix>: 200 with that content type, or fail
+    local out
+    out="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "${base}$1")"
+    [[ "${out%% *}" == "200" && "${out#* }" == "$2"* ]] || fail "GET $1 answered '${out}', expected 200 $2"
+    echo "    200 ${out#* } $1"
+  }
+  attr_values() { # <html> <regex matching a tag> <attribute>
+    grep -oE "$2" <<<"$1" | grep -oE "$3=\"[^\"]+\"" | sed -E 's/^[a-z]+="(.*)"$/\1/'
+  }
+
+  expect /sign-in text/html
+  sign_in_html="$(curl -fsS "${base}/sign-in")"
+  grep -q "Sign in to hedgerow" <<<"$sign_in_html"
+
+  stylesheets="$(attr_values "$sign_in_html" '<link rel="stylesheet"[^>]*>' href)"
+  preloaded_fonts="$(attr_values "$sign_in_html" '<link rel="preload"[^>]*as="font"[^>]*>' href)"
+  scripts="$(attr_values "$sign_in_html" '<(script|link rel="modulepreload")[^>]*>' '(src|href)')"
+  [[ "$(wc -l <<<"$stylesheets")" -eq 4 && "$(wc -l <<<"$preloaded_fonts")" -eq 2 && -n "$scripts" ]] ||
+    fail "expected 4 stylesheets, 2 preloaded fonts and the module scripts in /sign-in"
+
+  css_fonts=""
+  for url in $stylesheets; do
+    expect "$url" text/css
+    for rel in $(curl -fsS "${base}${url}" | grep -oE 'url\("?\.\./[^")]+' | sed -E 's/^url\("?\.\.\///'); do
+      css_fonts+="/assets/${rel}"$'\n'
+    done
+  done
+  [[ "$(grep -c '\.woff2$' <<<"$css_fonts")" -eq 6 ]] || fail "expected 6 fonts in the collected CSS"
+  for url in $(sort -u <<<"$css_fonts"); do expect "$url" font/woff2; done
+  for url in $preloaded_fonts; do
+    expect "$url" font/woff2
+    grep -qxF "$url" <<<"$css_fonts" || fail "preloaded $url is not the URL the CSS uses"
+  done
+  for url in $scripts; do expect "$url" text/javascript; done
+
+  echo "==> [single] Creating the first admin as the README says..."
+  grep -q "This instance is not set up yet" <<<"$sign_in_html"
+  printf '%s\n' "$PASSWORD" |
+    podman exec -i "$SINGLE" /app/bin/manage create_admin admin@example.test --password-stdin >/dev/null
+  # No pipes into grep -q: it stops reading early and pipefail turns that into SIGPIPE.
+  grep -q 'name="password"' <<<"$(curl -fsS "${base}/sign-in")"
+  grep -q "HEDGEROW_INSECURE_HTTP is set" <<<"$(podman logs "$SINGLE" 2>&1)"
+  echo "    create_admin works; /sign-in shows the form; the plain-HTTP warning is logged"
+
+  podman exec "$SINGLE" test -r /usr/share/zoneinfo/zone.tab # the time-zone list (ADR-0026)
+  podman exec "$SINGLE" test -r /app/cache/marten-lucide/1.37.0.json
+  podman exec "$SINGLE" test ! -e /app/cache/crystal
+  podman exec "$SINGLE" test ! -e /app/cache/shards
+  podman exec "$SINGLE" /app/bin/manage migrate --help >/dev/null
+  podman exec "$SINGLE" test -f /app/LICENSE
+  podman exec "$SINGLE" test -f /app/THIRD_PARTY_NOTICES.md
+  podman exec "$SINGLE" grep -q "MIT License (MIT) (for the icons listed above)" /app/THIRD_PARTY_NOTICES.md ||
+    fail "THIRD_PARTY_NOTICES.md lacks the MIT license of the Feather-derived Lucide icons (ADR-0019)"
+  echo "    Lucide cache readable, no build caches in image, /app/LICENSE and /app/THIRD_PARTY_NOTICES.md present"
+
+  echo "==> [single] e2e/container.spec.ts: the admin adds a fixture feed and reads it..."
+  playwright @fresh "$base" admin@example.test SMOKE_FEED="http://$FIXTURES/rss2.xml?way=single"
+  worker_fetched way=single "$SINGLE"
+
+  echo "==> [single] A restart keeps the data..."
+  podman restart "$SINGLE" >/dev/null
+  wait_ok "$base/health" "$SINGLE"
+  playwright @kept "$base" admin@example.test SMOKE_EXPECT="First post" # "Second post" was opened, so read
+
+  echo "==> [single] Without HEDGEROW_INSECURE_HTTP plain HTTP is refused, /health is not..."
+  podman rm -f -v "$SINGLE" >/dev/null
+  podman run -d --name "$SINGLE-strict" --read-only --tmpfs /tmp \
+    -v "${VOLUME}:/app/data" -p "127.0.0.1:${PORT}:8000" \
+    -e HEDGEROW_SECRET_KEY -e HEDGEROW_ALLOWED_HOSTS="127.0.0.1,localhost" \
+    "$IMAGE" >/dev/null
+  wait_ok "$base/health" "$SINGLE-strict"
+  status="$(curl -sS -o /dev/null -w '%{http_code}' "$base/sign-in")"
+  [[ "$status" == "403" ]] || fail "GET /sign-in over plain HTTP answered $status, expected 403"
+  grep -q "HEDGEROW_INSECURE_HTTP is set" <<<"$(podman logs "$SINGLE-strict" 2>&1)" &&
+    fail "the warning is logged without HEDGEROW_INSECURE_HTTP"
+  echo "    /sign-in 403, /health 200"
+  podman rm -f -v "$SINGLE-strict" >/dev/null
+  podman volume rm -f "$VOLUME" >/dev/null
+}
+
+# deploy/compose.yml with the smoke image, its ports on loopback only, Hedgerow joined to the
+# fixtures' network. <way> <service that fetches> [extra -f file]
+compose_way() {
+  local way="$1" fetcher="$2" https="https://localhost:${HEDGEROW_HTTPS_PORT}" web caddy pg pg_ip
+  shift 2
+  local files=(-f "$WORK/override.yml" "$@")
+  cat >"$WORK/override.yml" <<EOF
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${HEDGEROW_HTTP_PORT}:80"
+      - "127.0.0.1:${HEDGEROW_HTTPS_PORT}:443"
+  hedgerow:
+    image: $IMAGE
+    networks: [default, fixtures]
+networks:
+  fixtures:
+    external: true
+    name: $NET
+EOF
+  compose "${files[@]}" up -d --wait # as README.md: returns once Hedgerow is healthy
+  wait_ok "$https/health"
+  echo "    $https/health answered: ok"
+  web="$(compose "${files[@]}" ps -q hedgerow)"
+  caddy="$(compose "${files[@]}" ps -q caddy)"
+  pg="$(compose "${files[@]}" ps -q postgres)"
+  [[ "$(podman inspect -f '{{.State.Health.Status}}' "$web")" == "healthy" ]] || fail "hedgerow is not healthy"
+  grep -v '127\.0\.0\.1:' <<<"$(podman port "$caddy")" && fail "a port of the smoke run is open beyond loopback"
+  [[ "$(podman inspect -f '{{.Config.StopTimeout}}' "$web")" -ge 40 ]] ||
+    fail "hedgerow stops after $(podman inspect -f '{{.Config.StopTimeout}}' "$web") s; the worker needs 35 s to finish a fetch"
+  echo "    healthy; ports on loopback only; 40 s to stop"
+  printf '%s\n' "$PASSWORD" |
+    compose "${files[@]}" exec -T hedgerow /app/bin/manage create_admin admin@example.test --password-stdin >/dev/null
+  playwright @fresh "$https" admin@example.test SMOKE_FEED="http://$FIXTURES/rss2.xml?way=$way"
+  if [[ "$fetcher" == hedgerow ]]; then
+    worker_fetched "way=$way" "$web"
+  else
+    worker_fetched "way=$way" "$(compose "${files[@]}" ps -q "$fetcher")" "$web"
+  fi
+  proxy_trusted "$(podman logs "$web" 2>&1)"
+  # Only Caddy is trusted, not the network: a forwarded header from PostgreSQL's container is ignored.
+  pg_ip="$(podman inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$pg")"
+  podman exec "$pg" wget -qO /dev/null --header "X-Forwarded-For: 203.0.113.7" http://hedgerow:8000/health
+  grep -qF "Ignoring X-Forwarded-For from $pg_ip:" <<<"$(podman logs "$web" 2>&1)" ||
+    fail "X-Forwarded-For from the PostgreSQL container ($pg_ip) was believed"
+  echo "    Caddy's address is trusted, PostgreSQL's container is not"
+  client_from_proxy "$caddy" hedgerow:8000
+  compose "${files[@]}" down -v --remove-orphans >/dev/null 2>&1
+}
+
+compose_check() {
+  echo "==> [compose] deploy/compose.yml: Caddy, Hedgerow, PostgreSQL over HTTPS..."
+  # Its own project name, so it cannot share containers or volumes with another checkout's deploy/.
+  [[ "$(podman compose -f deploy/compose.yml config 2>/dev/null | sed -n 's/^name: //p')" == hedgerow-production ]] ||
+    fail "deploy/compose.yml does not name its project hedgerow-production"
+  compose_way compose hedgerow
+}
+
+worker_check() {
+  echo "==> [worker] deploy/compose.yml with HEDGEROW_WORKER=external and a worker container..."
+  cat >"$WORK/worker.yml" <<EOF
+services:
+  hedgerow:
+    environment:
+      HEDGEROW_WORKER: external
+  worker:
+    extends:
+      file: $ROOT/deploy/compose.yml
+      service: hedgerow
+    image: $IMAGE
+    command: ["/app/bin/manage", "worker"]
+    healthcheck:
+      disable: true # serves no HTTP
+    networks: [default, fixtures]
+EOF
+  compose_way worker worker -f "$WORK/worker.yml"
+}
+
+# The previous release's image, built once per commit from that commit's own Containerfile.
+base_image() {
+  local sha
+  sha="$(git rev-parse --short=12 "${UPGRADE_FROM}^{commit}")"
+  BASE_IMAGE="localhost/hedgerow:upgrade-from-$sha"
+  if ! podman image exists "$BASE_IMAGE"; then
+    echo "==> [upgrade] Building $UPGRADE_FROM ($sha) as $BASE_IMAGE..."
+    mkdir -p "$WORK/base"
+    git archive "$sha" | tar -x -C "$WORK/base"
+    podman build -f "$WORK/base/Containerfile" -t "$BASE_IMAGE" "$WORK/base"
+  fi
+  if ! podman image exists "$SQLITE_IMAGE"; then
+    mkdir -p "$WORK/empty"
+    printf 'FROM docker.io/library/alpine:3.22.8\nRUN apk add --no-cache sqlite\n' |
+      podman build -t "$SQLITE_IMAGE" -f - "$WORK/empty"
+  fi
+}
+
+# Runs SQL from stdin against the upgrade database; prints rows as name|value.
+sql() {
+  case "$KIND" in
+    sqlite) podman run --rm -i --user 10001:10001 -v "$UPGRADE_VOLUME:/app/data" "$SQLITE_IMAGE" \
+      sqlite3 -bail -cmd 'PRAGMA foreign_keys=ON' /app/data/hedgerow.db ;;
+    postgres) podman exec -i "$UPGRADE_PG" psql -U hedgerow -d hedgerow -v ON_ERROR_STOP=1 -q -At ;;
+  esac
+}
+
+manage() { # <image> <command...>: bin/manage of that image against the upgrade database
+  local image="$1"
+  shift
+  podman run --rm -i --network "$NET" "${DB_ARGS[@]}" \
+    -e HEDGEROW_SECRET_KEY -e HEDGEROW_ALLOWED_HOSTS=localhost "$image" /app/bin/manage "$@"
+}
+
+# <image>: serves the upgrade database behind the TLS proxy (HEDGEROW_TRUSTED_PROXIES = its address).
+serve() {
+  podman rm -f -v --ignore "$UPGRADE" >/dev/null
+  podman run -d --name "$UPGRADE" --network "$NET" --read-only --tmpfs /tmp "${DB_ARGS[@]}" \
+    -e HEDGEROW_SECRET_KEY -e HEDGEROW_ALLOWED_HOSTS=localhost \
+    -e HEDGEROW_TRUSTED_PROXIES="$PROXY_ADDRESS" -e HEDGEROW_WORKER=external \
+    "$1" >/dev/null
+  wait_ok "https://localhost:${TLS_PORT}/health" "$UPGRADE"
+}
+
+# README.md, "Backups", with this script's names; the SQLite helper image has sqlite3 already.
+SQLITE_BACKUP='test -s /app/data/hedgerow.db &&
+  sqlite3 -bail /app/data/hedgerow.db ".backup /backup/new.db" &&
+  test "$(sqlite3 /backup/new.db "PRAGMA integrity_check")" = ok &&
+  sqlite3 -bail /backup/new.db "SELECT COUNT(*) FROM users" >/dev/null &&
+  mv /backup/new.db /backup/hedgerow.db'
+SQLITE_RESTORE='test "$(sqlite3 /backup/hedgerow.db "PRAGMA integrity_check")" = ok &&
+  sqlite3 -bail /backup/hedgerow.db "SELECT COUNT(*) FROM users" >/dev/null &&
+  cp /backup/hedgerow.db /app/data/restore.db && chown 10001:10001 /app/data/restore.db &&
+  rm -f /app/data/hedgerow.db-wal /app/data/hedgerow.db-shm &&
+  mv /app/data/restore.db /app/data/hedgerow.db'
+backup() { # <directory>
+  case "$KIND" in
+    sqlite) podman run --rm -v "$UPGRADE_VOLUME:/app/data" -v "$1:/backup:Z" "$SQLITE_IMAGE" sh -c "$SQLITE_BACKUP" ;;
+    postgres) podman exec "$UPGRADE_PG" pg_dump -U hedgerow hedgerow >"$1/new.sql" && mv "$1/new.sql" "$1/hedgerow.sql" ;;
+  esac
+}
+restore() { # <directory>
+  case "$KIND" in
+    sqlite) podman run --rm -v "$UPGRADE_VOLUME:/app/data" -v "$1:/backup:Z" "$SQLITE_IMAGE" sh -c "$SQLITE_RESTORE" ;;
+    postgres) grep -q '^-- PostgreSQL database dump complete' "$1/hedgerow.sql" &&
+      { echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; cat "$1/hedgerow.sql"; } |
+      podman exec -i "$UPGRADE_PG" psql -U hedgerow -d hedgerow -v ON_ERROR_STOP=1 -q -o /dev/null --single-transaction ;;
+  esac
+}
+# What this script tests must be what README.md tells the operator to run.
+for tested in "$SQLITE_BACKUP" "$SQLITE_RESTORE" "pg_dump -U hedgerow hedgerow >" \
+  "grep -q '^-- PostgreSQL database dump complete'" \
+  "{ echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; cat" \
+  "psql -U hedgerow -d hedgerow -v ON_ERROR_STOP=1 -q -o /dev/null --single-transaction"; do
+  [[ "$(<README.md)" == *"$tested"* ]] || fail "README.md does not have the tested command: $tested"
+done
+
+COUNTS="$(for t in users sessions invitations feeds entries folders subscriptions user_entries; do
+  printf "SELECT '%s', COUNT(*) FROM %s UNION ALL " "$t" "$t"
+done | sed 's/ UNION ALL $/;/')"
+LATER="SELECT COUNT(*) FROM users WHERE email = 'later@example.test';"
+OPENED="SELECT COUNT(*) FROM user_entries ue JOIN entries e ON e.id = ue.entry_id
+  JOIN users u ON u.id = ue.user_id
+  WHERE e.guid = 'upgrade-a1' AND u.email = 'reader@example.test' AND ue.read = TRUE;"
+
+upgrade_on() {
+  KIND="$1"
+  local url="https://localhost:${TLS_PORT}" state="$WORK/state-$1.json" seen bad
+  seen="Upgrade check: unread in feed B|Upgrade folder|My upgrade feed"
+  echo "==> [upgrade/$KIND] $UPGRADE_FROM migrates a fresh database, the seed fills every table..."
+  case "$KIND" in
+    sqlite)
+      podman volume create "$UPGRADE_VOLUME" >/dev/null
+      DB_ARGS=(-v "$UPGRADE_VOLUME:/app/data")
+      ;;
+    postgres)
+      local pg_password
+      pg_password="$(openssl rand -hex 24)"
+      podman run -d --name "$UPGRADE_PG" --network "$NET" \
+        -e POSTGRES_USER=hedgerow -e POSTGRES_DB=hedgerow -e POSTGRES_PASSWORD="$pg_password" \
+        "$POSTGRES_IMAGE" >/dev/null
+      for _ in $(seq 1 60); do
+        podman exec "$UPGRADE_PG" pg_isready -q -h 127.0.0.1 -U hedgerow && break
+        sleep 0.5
+      done
+      # The password in the URL: the old release reads DATABASE_PASSWORD, this one HEDGEROW_DATABASE_PASSWORD.
+      DB_ARGS=(-e "DATABASE_URL=postgres://hedgerow:${pg_password}@${UPGRADE_PG}:5432/hedgerow")
+      ;;
+  esac
+  manage "$BASE_IMAGE" migrate >/dev/null
+  printf '%s\n' "$PASSWORD" | manage "$BASE_IMAGE" create_admin admin@example.test --password-stdin >/dev/null
+  sql <spec/fixtures/upgrade/seed.sql
+  before="$(sql <<<"$COUNTS")"
+  grep -q '|0$' <<<"$before" && fail "a table is empty after the seed: $(tr '\n' ' ' <<<"$before")"
+  echo "    rows: $(tr '\n' ' ' <<<"$before")"
+
+  # A Meridian deploy migrates while the previous release still serves (ADR-0016: migrations stay
+  # compatible for one release).
+  echo "==> [upgrade/$KIND] The previous release serves; the reader signs in..."
+  serve "$BASE_IMAGE"
+  playwright @session "$url" reader@example.test SMOKE_STATE_OUT="$state"
+  before="$(sql <<<"$COUNTS")" # the sign-in added a session
+
+  echo "==> [upgrade/$KIND] This release's migrations while the previous release still serves..."
+  manage "$IMAGE" migrate
+  after="$(sql <<<"$COUNTS")"
+  [[ "$after" == "$before" ]] || fail "row counts changed: before $(tr '\n' ' ' <<<"$before"), after $(tr '\n' ' ' <<<"$after")"
+  if [[ "$KIND" == sqlite ]]; then
+    violations="$(sql <<<"PRAGMA foreign_key_check;")"
+    [[ -z "$violations" ]] || fail "PRAGMA foreign_key_check: $violations"
+    echo "    row counts unchanged, PRAGMA foreign_key_check empty"
+  else
+    echo "    row counts unchanged"
+  fi
+  playwright @open "$url" reader@example.test SMOKE_STATE="$state" SMOKE_OPEN="Upgrade check: an unread entry"
+  [[ "$(sql <<<"$OPENED")" == 1 ]] || fail "the previous release could not mark the entry read on the new schema"
+  echo "    the previous release still serves the session and writes to the new schema"
+
+  echo "==> [upgrade/$KIND] This release takes over; the reader's session goes on..."
+  serve "$IMAGE"
+  playwright @kept "$url" reader@example.test SMOKE_STATE="$state" SMOKE_EXPECT="$seen"
+  proxy_trusted "$(podman logs "$UPGRADE" 2>&1)"
+  client_from_proxy "$TLS" "$UPGRADE:8000"
+
+  echo "==> [upgrade/$KIND] README.md's backup while it serves, and its restore..."
+  mkdir -p "$WORK/backups" "$WORK/bad"
+  backup "$WORK/backups"
+  at_backup="$(sql <<<"$COUNTS")"
+  printf '%s\n' "$PASSWORD" | manage "$IMAGE" create_admin later@example.test --password-stdin >/dev/null
+  podman stop "$UPGRADE" >/dev/null
+  if [[ "$KIND" == sqlite ]]; then bad=hedgerow.db; else bad=hedgerow.sql; fi
+  # A broken statement in a complete dump: psql stops and rolls back (SQLite has no statements).
+  for cut in empty truncated broken; do
+    case "$cut" in
+      empty) : >"$WORK/bad/$bad" ;;
+      truncated) head -c 4096 "$WORK/backups/$bad" >"$WORK/bad/$bad" ;;
+      broken) [[ "$KIND" == postgres ]] || continue
+        perl -0pe 's/^CREATE TABLE/CREATE TABLEX/m' "$WORK/backups/$bad" >"$WORK/bad/$bad" ;;
+    esac
+    restore "$WORK/bad" >/dev/null 2>&1 && fail "the restore accepted an $cut backup"
+    [[ "$(sql <<<"$LATER")" == 1 ]] || fail "a refused restore of an $cut backup changed the database"
+  done
+  restore "$WORK/backups" >/dev/null
+  [[ "$(sql <<<"$LATER")" == 0 && "$(sql <<<"$COUNTS")" == "$at_backup" ]] ||
+    fail "the restore did not bring back the database as it was at the backup"
+  echo "    empty, cut-off and broken backups are refused and change nothing; the good one is restored"
+
+  echo "==> [upgrade/$KIND] Going back: the previous release starts on the migrated database..."
+  serve "$BASE_IMAGE"
+  playwright @kept "$url" reader@example.test SMOKE_STATE="$state" SMOKE_EXPECT="$seen"
+  podman rm -f -v --ignore "$UPGRADE" "$UPGRADE_PG" >/dev/null
+  podman volume rm -f "$UPGRADE_VOLUME" >/dev/null 2>&1 || true
+}
+
+upgrade_check() {
+  base_image
+  podman run -d --name "$TLS" --network "$NET" -p "127.0.0.1:${TLS_PORT}:443" "$CADDY_IMAGE" \
+    caddy reverse-proxy --from localhost --to "$UPGRADE:8000" >/dev/null
+  PROXY_ADDRESS="$(address "$TLS")"
+  upgrade_on sqlite
+  upgrade_on postgres
+  podman rm -f -v "$TLS" >/dev/null
+}
+
+for step in $STEPS; do
+  case "$step" in
+    single) single ;;
+    compose) compose_check ;;
+    worker) worker_check ;;
+    upgrade) upgrade_check ;;
+  esac
+done
+
+cleanup
+leaked="$(comm -13 <(echo "$VOLUMES_BEFORE") <(podman volume ls -q | sort))"
+[[ -z "$leaked" ]] || fail "volumes left behind: $(tr '\n' ' ' <<<"$leaked")"
+echo "==> Container smoke test passed ($STEPS); no volume left behind."

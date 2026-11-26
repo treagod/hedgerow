@@ -1,0 +1,91 @@
+# Self-hosting Hedgerow: Caddy with automatic HTTPS, Hedgerow and PostgreSQL (ADR-0016, ADR-0024).
+# Put the variables in deploy/.env (README.md, "Run it with Compose"), then:
+#   podman compose -f deploy/compose.yml up -d --build --wait
+# The development database is the compose.yml in the repository root, not this file.
+name: hedgerow-production
+
+# The network's subnet and Caddy's address in it, pinned so Hedgerow trusts the forwarded headers of
+# that one container and of no other (ADR-0017, ADR-0024). If the subnet collides with a network on
+# your host, change both here.
+x-subnet: &subnet 172.28.53.0/24
+x-caddy-address: &caddy-address 172.28.53.10
+
+services:
+  caddy:
+    image: docker.io/library/caddy:2.11.7-alpine
+    # Gets and renews a certificate for the domain; sets X-Forwarded-For and X-Forwarded-Proto.
+    command: caddy reverse-proxy --from ${HEDGEROW_DOMAIN:?Set HEDGEROW_DOMAIN in deploy/.env} --to hedgerow:8000
+    ports:
+      - "${HEDGEROW_HTTP_PORT:-80}:80"
+      - "${HEDGEROW_HTTPS_PORT:-443}:443"
+      - "${HEDGEROW_HTTPS_PORT:-443}:443/udp"
+    networks:
+      default:
+        ipv4_address: *caddy-address
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - hedgerow
+    restart: unless-stopped
+
+  hedgerow:
+    build:
+      context: ..
+      dockerfile: Containerfile
+    image: localhost/hedgerow:latest
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      HEDGEROW_SECRET_KEY: ${HEDGEROW_SECRET_KEY:?Set HEDGEROW_SECRET_KEY in deploy/.env}
+      HEDGEROW_ALLOWED_HOSTS: ${HEDGEROW_DOMAIN:?Set HEDGEROW_DOMAIN in deploy/.env}
+      HEDGEROW_TRUSTED_PROXIES: *caddy-address
+      DATABASE_URL: postgres://hedgerow@postgres:5432/hedgerow
+      HEDGEROW_DATABASE_PASSWORD: ${HEDGEROW_DATABASE_PASSWORD:?Set HEDGEROW_DATABASE_PASSWORD in deploy/.env}
+      # Optional; empty means the default (README.md, "Configuration").
+      HEDGEROW_REGISTRATION: ${HEDGEROW_REGISTRATION:-}
+      HEDGEROW_FETCH_INTERVAL_MINUTES: ${HEDGEROW_FETCH_INTERVAL_MINUTES:-}
+      HEDGEROW_FETCH_CONCURRENCY: ${HEDGEROW_FETCH_CONCURRENCY:-}
+      HEDGEROW_ALLOWED_PRIVATE_NETWORKS: ${HEDGEROW_ALLOWED_PRIVATE_NETWORKS:-}
+      HEDGEROW_KEEP_READ_DAYS: ${HEDGEROW_KEEP_READ_DAYS:-}
+      HEDGEROW_KEEP_UNREAD_DAYS: ${HEDGEROW_KEEP_UNREAD_DAYS:-}
+      HEDGEROW_MAX_SUBSCRIPTIONS: ${HEDGEROW_MAX_SUBSCRIPTIONS:-}
+      HEDGEROW_DEFAULT_TIME_ZONE: ${HEDGEROW_DEFAULT_TIME_ZONE:-}
+      HEDGEROW_CONTACT_URL: ${HEDGEROW_CONTACT_URL:-}
+    # Healthy once the migrations ran and the database answers; `up --wait` waits for it.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 5s
+      start_period: 60s
+      start_interval: 1s
+    # The worker lets a fetch in flight finish (up to 30 s) before it exits.
+    stop_grace_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: docker.io/library/postgres:18.3-alpine
+    environment:
+      POSTGRES_DB: hedgerow
+      POSTGRES_USER: hedgerow
+      POSTGRES_PASSWORD: ${HEDGEROW_DATABASE_PASSWORD:?Set HEDGEROW_DATABASE_PASSWORD in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during its first start the image runs a server on the Unix socket only.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "hedgerow", "-d", "hedgerow"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: *subnet
+
+volumes:
+  caddy-data:
+  pgdata:

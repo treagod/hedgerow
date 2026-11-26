@@ -27,6 +27,8 @@ happened.
 | Reviewers, Phase 1.4 | Codex: `gpt-6.2-sol` effort high (session `01a212b5-6daa-79c0`) and `gpt-6.2-astra` effort high (session `01a212b5-6daa-7062`), started by Opus in parallel | `-s read-only`; reports written to `tmp/reviews/` |
 | Implementation agent, Phase 1.5 | Claude Code, `claude-opus-5-5`, session `5143cdf8` (started with `--effort xhigh`; not recorded in the transcript) | No subagents; owner's walk-through, both reviews and the fixes in the same session |
 | Reviewers, Phase 1.5 | Codex: `gpt-6.2-sol` effort high (session `01a21448-35cb-7561`) and `gpt-6.2-astra` effort high (session `01a21448-35cb-7410`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.5.md` |
+| Implementation agent, Phase 1.6 | Claude Code, `claude-opus-5-5`, session `279a5556` (started with `--effort xhigh` and `--add-dir ../meridian`) | No subagents; ran the gate, started both reviews and applied the fixes |
+| Reviewers, Phase 1.6 | Codex: `gpt-6.2-sol` effort high (session `01a21811-a248`) and `gpt-6.2-astra` effort high (session `01a21811-a247`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.6.md` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -43,6 +45,7 @@ happened.
 | Phase 1.3 Feeds, subscriptions, worker | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews) | build 19:32–20:57 CET; reviews 20:59–21:17 (Sol) and 21:00–21:03 (Astra); fixes 21:17–22:40 CET, 2026-11-23 | build 251,191; Sol 36,292; Astra 5,557; fixes 206,227 | build 3 (prompt, plan approval, one question); fixes 3 (prompt, plan approval, one round of four questions) | Gate passed as delivered; Sol 12 + 6 low gate gaps, Astra 14; Opus merged them into 25 items: most fixed, a few rejected or documented by the owner's decision |
 | Phase 1.4 App shell and opening articles | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 10:20–11:25; walk-through 11:36–13:22 with a usage-limit pause; reviews 13:36–13:44 (Sol) and 13:36–13:46 (Astra); fixes 13:46–15:37 CET, 2026-11-25 | build 260,125; walk-through 111,017; Sol 16,713; Astra 16,718; fixes 217,737 | build 2 (prompt, "go on"); walk-through 3 (plus one resent duplicate); fixes 5 (review message, a request for more context on the questions, the answers plus a dialog request, two dialog-shape answers, a status prompt) | Gate passed as delivered; Sol 11 (0 high), Astra 11 (2 high); all 22 answered: most fixed, 4 rejected with reasons, 5 decided by the owner |
 | Phase 1.5 Reading actions, feed management, page matrix | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 15:54–19:45 with a usage-limit pause; walk-through 19:58–20:56; reviews 20:56–21:04 (Sol) and 20:56–21:06 (Astra); fixes 21:06–23:35 CET with a usage-limit pause, 2026-11-25 | build 217,924; walk-through 113,748; Sol 17,125; Astra 19,372; fixes 233,258 | build 2 (prompt, one round of two answers); walk-through 6; fixes 3 | Reviewed tree failed its gate after the owner's UI change; Sol 12, Astra 11 (six shared); 22 fixed, 1 rejected; the owner's populated dev database found a SQLite migration bug |
+| Phase 1.6 Deploy and documentation | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 13:17–14:21; reviews 14:35–14:41 (Sol) and 14:35–14:42 (Astra); fixes 14:42–15:45 CET, 2026-11-26 | build 185,119; Sol 13,400; Astra 9,982; fixes 226,003 | build 2 (prompt, one round of two answers); fixes 3 (review message, "Go ahead", "continue") | Gate passed as delivered; Sol 12, Astra 14; all fixed except one rejected outright (the rename note) and four rejected parts; Opus deleted 19 anonymous Podman volumes of other projects (unrecoverable) |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -685,3 +688,104 @@ passed, 86 skipped); `bin/smoke-container` passed.
 - **Astra again reproduced instead of reading.** Its high findings came from held requests in a
   browser and a real schema editor run.
 - **The phase grew.** The page matrix now runs 651 browser tests, against 359 in Phase 1.4.
+
+## Phase 1.6: Deploy and documentation (Claude Opus 5.5, reviews GPT 6.2 Sol and Astra started by Opus)
+
+**Timeline** *(verified: Claude Code transcript `279a5556`, Codex transcripts `01a21811-a248`
+(Sol) and `01a21811-a247` (Astra))*:
+- Build: prompt 13:17 CET on 2026-11-26. One round of two owner answers at 13:34:
+  - the Meridian examples make a best effort for the proxy subnet, plus an upstream request;
+  - only `HEDGEROW_DATABASE_PASSWORD`, no `DATABASE_PASSWORD`.
+- Report at 14:21: gate passed, including `bin/smoke-container` twice in a row and both
+  `meridian plan`.
+- No owner walk-through this time.
+- Reviews: Opus ran the gate first, then started both. Sol 14:35–14:41, Astra 14:35–14:42 CET.
+  One `codex-auto-review` approval (effort low) ran alongside.
+- Fixes: 14:42–15:45 CET. The owner sent "Go ahead" (14:50) and "continue" (15:03).
+- Other Codex sessions that day belonged to other projects and are not counted.
+
+**Tokens** *(verified: summed by assistant message ID; Codex `token_count` events)*: build 185,119
+output tokens, reviews and fixes 226,003 (session 411,122); no subagents. Sol 13,400 (4,842
+reasoning), Astra 9,982 (2,129 reasoning), auto-approval 160.
+
+**Reviews** *(verified: `tmp/reviews/sol-1.6.md`, `tmp/reviews/astra-1.6.md`)*:
+- **Sol**: 2 high, 8 medium, 2 low; verdict "still open".
+- **Astra**: 3 high, 8 medium, 3 low, plus a section on what is fine.
+- **Overlap**:
+  - backup and restore able to destroy the last good copy (both high);
+  - the `DATABASE_PASSWORD` rename;
+  - rollback steps;
+  - the Docker build needing `-f Containerfile`;
+  - the Meridian admin command echoing the password and first-deploy prerequisites;
+  - the PostgreSQL major-version boundary and the last-admin rule (Sol 12 and Astra 14, answered
+    together).
+- **Only Sol**:
+  - Compose trusting its whole subnet, PostgreSQL included;
+  - the worker and HTTPS smoke checks able to pass while broken;
+  - secret files readable under a `022` umask;
+  - the smoke run reachable from the network;
+  - the Lucide and Feather notices.
+- **Only Astra**:
+  - the Meridian restore naming containers that do not exist;
+  - the blue/green window not tested;
+  - `pg_isready` without `-h`;
+  - Podman's 10 s stop timeout cutting the worker's drain;
+  - Compose ignoring settings the README names;
+  - a project-name collision;
+  - leaked anonymous volumes;
+  - a second smoke run tearing down the first.
+
+**Fixes** *(verified: Opus's per-finding table against both review files)*:
+- All 26 findings are answered.
+- Rejected with reasons (one whole finding, the rest parts of findings):
+  - the empty-secret hook (Podman refuses the empty input);
+  - `/health` passing while pages refuse (Meridian's probe bypasses the proxy);
+  - the `DATABASE_PASSWORD` rename note (no release ever named it);
+  - Alpine and static-library notices (no image is published);
+  - a subnet clash with a live deployment (`compose up` fails first).
+- Everything else is fixed. Opus put each fixed bug back once and saw its check fail. Compose now
+  trusts only Caddy's fixed address, by the owner's decision.
+- Two new upstream drafts for Meridian: a fixed proxy address and the stop timeout.
+- Still open for the owner:
+  - on rootless Podman the rate limit may see every visitor as Caddy's address, to be checked on
+    the first real deploy;
+  - notices for a published image.
+
+**Incident: other projects' data deleted.** Astra found leaked anonymous volumes. To sort
+Hedgerow's from others', Opus looked into all 31 anonymous Podman volumes with
+`podman run --rm -v <volume>:/v:ro alpine …`. `--rm` deletes anonymous volumes attached to the
+container, even read-only ones, so the loop deleted all 31.
+- 12 were Hedgerow's smoke leftovers.
+- 19 were not Hedgerow's: 10 PostgreSQL data directories and 9 Dragonfly dumps from July and
+  November. Their pairing suggests test runs of another project; `lagerfeuer` uses PostgreSQL
+  and Dragonfly.
+- None was in use. Named volumes (`lagerfeuer_*`, `shourney-*`, `sailfish_cr_freshrss_*`,
+  `hedgerow_pgdata`) are untouched.
+- There is no backup. Opus stopped, reported it at once (14:48 CET), and saved a memory note.
+  The owner answered "Go ahead".
+- *(verified: transcript commands at 14:46 CET and Opus's report)*
+
+The coordinator then added a rule to AGENTS.md: remove only what the session created, checked
+by name or ID; never prune; never mount an existing volume into `run --rm`.
+
+**Gate as reported by Opus**:
+- 448 + 448 examples, Playwright 539 + 112 passed, 86 skipped.
+- `bin/smoke-container` passed twice (81 s each), with nothing left behind.
+- `meridian plan` exit 0 for both examples.
+- *(verified: PLAN gate record)*
+
+**Gate on the final tree** *(verified: coordinator runs, 2026-11-26)*:
+- `bin/test-all` passed: 448 + 448 examples (SQLite 2 min 22 s, PostgreSQL 2 min 14 s);
+  Playwright 539 + 112 passed, 86 skipped.
+- `bin/smoke-container` passed (single, compose, worker, upgrade), with `SMOKE_HTTP_PORT=18080`.
+- `meridian plan` exited 0 for both examples.
+- The Podman volume list was identical before and after the runs.
+
+*(assessment)*
+- **The worst event of the experiment so far happened outside the code.** An inspection command
+  with a side effect destroyed data from other projects. No prompt or AGENTS.md rule covered the
+  shared container runtime.
+- **The reviews again found operational faults, not code faults.** Both reviewers' high findings
+  were about backups and restore, the part a self-hoster relies on once.
+- **Proving each check by putting the bug back** made the fix report the most checkable one so
+  far.

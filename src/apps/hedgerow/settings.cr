@@ -110,7 +110,7 @@ module Hedgerow
         Hedgerow::DB::Dialect.configure_database(
           db,
           env["DATABASE_URL"]?.try(&.strip).presence || DEFAULT_PROD_DATABASE_URL,
-          env["DATABASE_PASSWORD"]?
+          env["HEDGEROW_DATABASE_PASSWORD"]?
         )
       end
     end

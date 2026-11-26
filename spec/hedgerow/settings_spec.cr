@@ -1,8 +1,8 @@
 require "../spec_helper"
 
 describe Hedgerow::Settings do
-  describe "DATABASE_URL and DATABASE_PASSWORD" do
-    it "configures PostgreSQL from DATABASE_URL without DATABASE_PASSWORD" do
+  describe "DATABASE_URL and HEDGEROW_DATABASE_PASSWORD" do
+    it "configures PostgreSQL from DATABASE_URL without HEDGEROW_DATABASE_PASSWORD" do
       db = Marten::Conf::GlobalSettings::Database.new("default")
       Hedgerow::DB::Dialect.configure_database(db, "postgres://hedgerow@localhost:5434/hedgerow_test", nil)
 
@@ -14,7 +14,7 @@ describe Hedgerow::Settings do
       db.password.should be_nil
     end
 
-    it "merges DATABASE_PASSWORD into a PostgreSQL DATABASE_URL" do
+    it "merges HEDGEROW_DATABASE_PASSWORD into a PostgreSQL DATABASE_URL" do
       db = Marten::Conf::GlobalSettings::Database.new("default")
       Hedgerow::DB::Dialect.configure_database(db, "postgres://hedgerow@localhost:5434/hedgerow_test", "s3cr3t")
 
@@ -24,7 +24,7 @@ describe Hedgerow::Settings do
       db.name.should eq "hedgerow_test"
     end
 
-    it "does not leak prior PostgreSQL fields or DATABASE_PASSWORD onto SQLite" do
+    it "does not leak prior PostgreSQL fields or HEDGEROW_DATABASE_PASSWORD onto SQLite" do
       db = Marten::Conf::GlobalSettings::Database.new("default")
       Hedgerow::DB::Dialect.configure_database(db, "postgres://hedgerow:old@db.internal:5432/hedgerow", "oldpass")
       Hedgerow::DB::Dialect.configure_database(
@@ -174,6 +174,23 @@ describe Hedgerow::Settings do
       config.allowed_hosts.should eq ["rss.example.test", "reader.example.test"]
       config.middleware.should contain Marten::Middleware::AssetServing
       config.assets.manifests.should eq ["src/manifest.json"]
+    end
+
+    # Prefixed, so a Meridian (Podman) secret of that name cannot collide with another app's
+    # (ADR-0016, renamed in Phase 1.6); the unprefixed name is not read.
+    it "takes the PostgreSQL password from HEDGEROW_DATABASE_PASSWORD only" do
+      env = {
+        "HEDGEROW_SECRET_KEY"    => "prod-secret-value",
+        "HEDGEROW_ALLOWED_HOSTS" => "rss.example.test",
+        "DATABASE_URL"           => "postgres://hedgerow@db.example.test:5432/hedgerow",
+      }
+      config = Marten::Conf::GlobalSettings.new
+      Hedgerow::Settings.configure_production!(config, env.merge({"HEDGEROW_DATABASE_PASSWORD" => "s3cr3t"}))
+      config.databases.first.password.should eq "s3cr3t"
+
+      config = Marten::Conf::GlobalSettings.new
+      Hedgerow::Settings.configure_production!(config, env.merge({"DATABASE_PASSWORD" => "s3cr3t"}))
+      config.databases.first.password.should be_nil
     end
   end
 

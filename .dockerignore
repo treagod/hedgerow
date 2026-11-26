@@ -17,3 +17,8 @@ spec/
 .env.*
 *.dwarf
 .DS_Store
+deploy/
+# Secrets and backups the README writes next to the repository: never into a build (Podman and
+# Docker both read this file).
+hedgerow.env
+backups/

@@ -9,7 +9,7 @@ module Hedgerow
       MIN_SQLITE_MINOR = 37
 
       # Configures a Marten database settings object from `DATABASE_URL` and optional
-      # `DATABASE_PASSWORD`. Resets connection fields first because Marten's `db.from_url`
+      # `HEDGEROW_DATABASE_PASSWORD`. Resets connection fields first because Marten's `db.from_url`
       # leaves prior host/port/user/password intact when switching to SQLite.
       def self.configure_database(
         db : Marten::Conf::GlobalSettings::Database,

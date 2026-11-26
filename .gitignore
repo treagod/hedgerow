@@ -16,6 +16,8 @@
 /test-results/
 
 # Local secrets & deploy configs
+/hedgerow.env
+/backups/
 /.meridian/deploy.yml
 .env
 .env.*

@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-26 (Phase 1.6, owner's decision): the password variable is `HEDGEROW_DATABASE_PASSWORD`
+(was `DATABASE_PASSWORD`), prefixed like every other secret (ADR-0016).
+
 Corrected 2026-11-21 (architectural review, at the owner's request): the boot check requires
 SQLite 3.37, the minimum Marten 0.7 supports, instead of 3.35.
 
@@ -14,7 +17,7 @@ suite.
 - **One setting**: `DATABASE_URL`. Marten's `db.from_url` picks the backend from the scheme.
   - Default: `sqlite:///app/data/hedgerow.db?journal_mode=wal&busy_timeout=5000&foreign_keys=true`
     (in development `sqlite://./tmp/hedgerow.db?…`).
-  - PostgreSQL: `postgres://user@host:5432/hedgerow`. If `DATABASE_PASSWORD` is set it becomes the
+  - PostgreSQL: `postgres://user@host:5432/hedgerow`. If `HEDGEROW_DATABASE_PASSWORD` is set it becomes the
     password, so the secret can be passed apart from the URL.
 - **Portability rules**
   1. Use the Marten ORM. Schema changes are Marten migrations only, with no `execute_sql`.

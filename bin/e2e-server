@@ -22,12 +22,12 @@ case "$DB_URL" in
     rm -f "$db_path" "${db_path}-wal" "${db_path}-shm"
     ;;
   postgres://*|postgresql://*)
-    db_name="$(PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -Atc "SELECT current_database()")"
+    db_name="$(PGPASSWORD="${PGPASSWORD:-${HEDGEROW_DATABASE_PASSWORD:-}}" psql "$DB_URL" -Atc "SELECT current_database()")"
     if [[ ! "$db_name" =~ (^|_)(test|e2e)$ ]]; then
       echo "Refusing to reset database '$db_name': expected test, e2e, *_test or *_e2e" >&2
       exit 1
     fi
-    PGPASSWORD="${PGPASSWORD:-${DATABASE_PASSWORD:-}}" psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+    PGPASSWORD="${PGPASSWORD:-${HEDGEROW_DATABASE_PASSWORD:-}}" psql "$DB_URL" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
     ;;
   *)
     echo "Unsupported E2E_DATABASE_URL: $DB_URL" >&2

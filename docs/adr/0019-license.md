@@ -2,6 +2,10 @@
 
 Status: Accepted (2026-11-13). Owner chose AGPL-3.0-or-later.
 
+Corrected 2026-11-26 (Phase 1.6 review): Lucide licenses the icons derived from Feather under MIT
+(Copyright Cole Bemis); `THIRD_PARTY_NOTICES.md` carries the complete `LICENSE` of the pinned
+Lucide release, not only its ISC part.
+
 ## Context
 Hedgerow is meant to be open source and self-hosted by anyone. What ships with it:
 
