@@ -1,4 +1,4 @@
-<a class="article-preview{% if card.state.read %} is-read{% endif %}" href="{{ card.url }}" data-turbo-frame="article_reader" data-turbo-action="advance"{% if card.state.current %} aria-current="true"{% endif %}>
+<a class="article-preview{% if card.state.read %} is-read{% endif %}" href="{{ card.url }}" data-turbo-frame="article_reader" data-turbo-action="advance"{% if card.state.current %} aria-current="true"{% endif %}{% if card.state.hidden %} hidden{% endif %}>
   {% if card.thumb %}<img class="article-preview-thumb" src="{{ card.thumb }}" alt="" width="106" height="106" loading="lazy" decoding="async">{% endif %}
   <div>
     <div class="article-preview-meta">

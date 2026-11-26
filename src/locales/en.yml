@@ -3,6 +3,11 @@ en:
     brand_name: "hedgerow"
     page_title: "%{title} — hedgerow"
     close: "Close"
+    not_found:
+      title: "Page not found"
+      heading: "Page not found"
+      body: "There is nothing at this address, or it belongs to someone else."
+      home: "Go to your articles"
     https_required:
       title: "HTTPS required"
       heading: "This instance only answers over HTTPS"
@@ -61,6 +66,31 @@ en:
     original: "Open the original"
     no_content: "The feed sends no text for this article. Open the original to read it."
     choose: "Choose an article to read it."
+    star: "Star"
+    mark_unread: "Mark unread"
+    mark_read: "Mark read"
+    action_failed: "That did not work: the server could not be reached. Try again."
+    past_end:
+      note: "No more articles here."
+      back: "Back to the start of the list"
+    load_more: "Load more"
+    mark_all:
+      button: "Mark all read"
+      question: "Mark every article in “%{title}” as read?"
+      note: "Articles that arrive after this page was loaded stay unread."
+      cancel: "Cancel"
+      submit: "Mark all read"
+    keys:
+      heading: "Keyboard shortcuts"
+      star: "Star or unstar"
+      read: "Mark unread or read"
+      help: "Show these shortcuts"
+      next_key: "j"
+      previous_key: "k"
+      star_key: "s"
+      read_key: "m"
+      original_key: "o"
+      help_key: "?"
     sidebar:
       label: "Navigation"
       open: "Show feeds"
@@ -228,6 +258,9 @@ en:
         browser: "Language of the browser"
         en: "English"
         de: "Deutsch"
+      shortcuts:
+        label: "Use single-key shortcuts"
+        hint: "The keys act on the open article, and not while you type in a field."
       time_zone:
         heading: "Time zone"
         local_time: "Time there now: %{time}"

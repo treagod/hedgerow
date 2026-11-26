@@ -12,6 +12,7 @@ Marten.routes.draw do
 
   path "/sidebar", Feeds::SidebarHandler, name: "sidebar"
   path "/<scope:scope>", Reader::SCOPE_ROUTES, name: "scopes" # unread, starred, today, all
+  path "/entries", Reader::ENTRY_ROUTES, name: "entries"
   path "/feeds", Feeds::FEED_ROUTES, name: "feeds"
   path "/folders", Feeds::FOLDER_ROUTES, name: "folders"
   path "/opml", Feeds::OPML_ROUTES, name: "opml"

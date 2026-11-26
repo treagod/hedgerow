@@ -25,7 +25,7 @@ module Accounts
       context[:last_admin] = user.last_admin?
       empty = Marten::Schema::DataHash.new
       {theme_schema: ThemeSchema, locale_schema: LocaleSchema, time_zone_schema: TimeZoneSchema,
-       password_schema: PasswordSchema, delete_schema: DeleteAccountSchema}.each do |name, schema|
+       shortcuts_schema: ShortcutsSchema, password_schema: PasswordSchema, delete_schema: DeleteAccountSchema}.each do |name, schema|
         context[name] = schema.new(empty) unless context.has_key?(name) # the posted one, with its errors
       end
     end

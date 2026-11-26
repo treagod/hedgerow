@@ -37,11 +37,17 @@ The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo a
 - **Stimulus only where the platform has no answer.** The complete list for Stage 1 is:
   `list-state` (selection highlight and list scroll after a frame navigation, sidebar reload, and a
   full page visit when a frame answer has no matching frame, such as the sign-in page after the
-  session ended),
-  `keyboard` (`j`/`k`/`s`/`m`/`o` shortcuts and `?`, which opens the shortcut help `<dialog>`),
+  session ended; amended 2026-11-25 at the owner's answer: after a frame renders under the focus it
+  puts the focus back on the control with the same id, or on the frame's heading, and a reader form
+  that gets no answer at all shows the reader's error line),
+  `keyboard` (`j`/`k`/`s`/`m`/`o` shortcuts and `?`, which opens the shortcut help `<dialog>`;
+  amended 2026-11-25 at the owner's answer (WCAG 2.1.4): single-key shortcuts can be turned off in
+  Settings (`users.keyboard_shortcuts`, on by default), where the shortcuts are also listed; turned
+  off, the controller is not attached, the help dialog is not rendered and the tooltips name no key),
   `modal` (shows the `<dialog>` the server sends into the `modal` frame: add feed, new folder, OPML
   import, feed settings, unsubscribe, folder settings and delete folder open in a dialog; a redirect
-  ends the dialog with a page visit, except one back to the dialog's own page, which stays in it;
+  ends the dialog with a page visit, except one back to the dialog's own page, which stays in it,
+  and after that visit the focus is on the new page's `h1` (amended 2026-11-25, owner's answer);
   without JavaScript the same links open the page) and `dropzone`
   (the OPML drop box marks a dragged file and imports as soon as a file is chosen; the file input
   itself takes the drop). `modal` and `dropzone` were added at the owner's request (2026-11-25), as

@@ -6,9 +6,9 @@ module Feeds
 
     alias ScopeLink = NamedTuple(kind: String, label: String, url: String, icon: String, count: Int64, current: Bool)
     alias FeedLink = NamedTuple(url: String, title: String, count: Int64, problem: Bool, current: Bool)
-    alias FolderLink = NamedTuple(url: String, name: String, count: Int64, current: Bool, feeds: Array(FeedLink))
+    alias FolderLink = NamedTuple(id: Int64, url: String, toggle_url: String, name: String, count: Int64, current: Bool, collapsed: Bool, feeds: Array(FeedLink))
 
-    ICONS = {"unread" => "inbox", "starred" => "bookmark", "today" => "calendar", "all" => "layers"} # ADR-0015
+    ICONS = {"unread" => "inbox", "starred" => "star", "today" => "calendar", "all" => "layers"} # ADR-0015
 
     # *subscriptions* come with their feeds; *path* is the page the sidebar sits on.
     def self.build(user : Accounts::User, subscriptions : Array(Subscription), path : String?)
@@ -28,7 +28,8 @@ module Feeds
       folders = user.folders.order(:position, :name).map do |folder|
         feeds = by_folder.fetch(folder.id, [] of typeof(links.first)).map(&.[1])
         url = Marten.routes.reverse("folders:show", id: folder.id!)
-        FolderLink.new(url: url, name: folder.name!, count: feeds.sum(&.[:count]), current: url == current, feeds: feeds)
+        FolderLink.new(id: folder.id!.to_i64, url: url, toggle_url: Marten.routes.reverse("folders:toggle", id: folder.id!), name: folder.name!,
+          count: feeds.sum(&.[:count]), current: url == current, collapsed: folder.collapsed!, feeds: feeds)
       end
 
       scopes = ICONS.map do |kind, icon|

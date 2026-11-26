@@ -132,7 +132,8 @@
       padding-bottom: env(safe-area-inset-bottom);
       background: var(--color-surface); border-top: 1px solid var(--color-border); z-index: 10;
     }
-    .app-app[data-mobile-view="reader"] .app-list { display: none; }
+    /* Hidden but laid out, so the list keeps its scroll position while an article is open (ADR-0003). */
+    .app-app[data-mobile-view="reader"] .app-list { position: absolute; inset: 0 0 auto; visibility: hidden; }
     .app-app[data-mobile-view="reader"] .app-reader { display: block; }
     .app-app[data-mobile-view="reader"] .app-mobile-nav { display: none; }
     .app-reader-toolbar { position: sticky; top: 0; z-index: 4; background: var(--color-reader); margin-bottom: var(--space-6); }
@@ -143,7 +144,7 @@
 
 /* Which shell controls a width shows. In `utilities`, after `components`, whose `.icon-button` sets display. */
 @layer utilities {
-  .app-mobile-back, .app-sidebar-drawer-trigger, .app-sidebar-close { display: none; }
+  .app-mobile-back, .app-reader-step, .app-sidebar-drawer-trigger, .app-sidebar-close { display: none; }
   @media (max-width: 1199px) { .app-sidebar-drawer-trigger, .app-sidebar-close { display: inline-flex; } }
-  @media (max-width: 767px) { .app-mobile-back { display: inline-flex; } }
+  @media (max-width: 767px) { .app-mobile-back, .app-reader-step { display: inline-flex; } }
 }

@@ -31,12 +31,15 @@ export async function openWith(
   return { context, page: await context.newPage() };
 }
 
-// Collects responses ≥ 400, page errors and console errors while a page is used.
-export function watchErrors(page: Page): () => void {
+// Collects responses ≥ 400, page errors and console errors while a page is used. *ignore* skips
+// URLs that are expected to fail (and their console lines), such as proxied images of a fixture
+// feed whose image host does not exist.
+export function watchErrors(page: Page, ignore?: RegExp): () => void {
   const problems: string[] = [];
-  page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
+  const counts = (text: string) => !ignore?.test(text);
+  page.on("response", (r) => r.status() >= 400 && counts(r.url()) && problems.push(`${r.status()} ${r.url()}`));
   page.on("pageerror", (e) => problems.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && counts(`${m.text()} ${m.location().url}`) && problems.push(m.text()));
   return () => expect(problems).toEqual([]);
 }
 

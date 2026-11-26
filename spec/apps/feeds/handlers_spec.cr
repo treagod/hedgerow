@@ -224,6 +224,49 @@ describe "Feed and folder pages" do
     browser.get("/settings").content.should contain %(href="/opml/export")
   end
 
+  it "collapses a folder without undoing a rename saved in the meantime" do
+    user, browser = signed_in
+    folder = Feeds::Folder.create!(user: user, name: "Reading")
+    SpecInterleave.run(at: :folder_toggling,
+      first: -> { browser.post("/folders/#{folder.pk}/toggle", {"collapsed" => "1", "next" => "/unread"}).status.should eq 302 },
+      second: -> { user.folders.filter(pk: folder.pk).update(name: "Morning", updated_at: Time.utc); nil })
+    folder = user.folders.get!(pk: folder.pk)
+    folder.name.should eq "Morning"
+    folder.collapsed?.should be_true
+  end
+
+  it "remembers a collapsed folder on the server; the sidebar renders it closed" do
+    user, browser = signed_in
+    folder = Feeds::Folder.create!(user: user, name: "Reading")
+    SpecFeeds.subscribe(user, SpecFeeds.feed(title: "Inside"), folder: folder)
+    page = browser.get("/unread").content
+    page.should contain %(<input type="hidden" name="collapsed" value="1">)
+    page.should contain %(id="folder-toggle-#{folder.pk}" aria-expanded="true" aria-controls="folder-feeds-#{folder.pk}")
+    page.should contain %(<div class="app-folder-feeds" id="folder-feeds-#{folder.pk}">)
+
+    # Sent twice (a replay), the state stays; back to the page the form came from.
+    2.times do
+      response = browser.post("/folders/#{folder.pk}/toggle", {"collapsed" => "1", "next" => "/all"})
+      response.headers["Location"].should eq "/all"
+      folder.reload.collapsed?.should be_true
+    end
+    {"/unread", "/sidebar?path=%2Funread", "/settings"}.each do |path|
+      page = browser.get(path).content
+      page.should contain %(aria-expanded="false" aria-controls="folder-feeds-#{folder.pk}")
+      page.should contain %(<div class="app-folder-feeds" id="folder-feeds-#{folder.pk}" hidden>)
+      page.should contain %(<input type="hidden" name="collapsed" value="0">)
+    end
+    browser.get("/sidebar?path=%2Fall").content.should contain %(<input type="hidden" name="next" value="/all">)
+
+    browser.post("/folders/#{folder.pk}/toggle", {"collapsed" => "0", "next" => "//evil.example"}).headers["Location"].should eq "/"
+    folder.reload.collapsed?.should be_false
+    {"", "yes", "2"}.each do |value|
+      browser.post("/folders/#{folder.pk}/toggle", {"collapsed" => value}).status.should eq 400
+    end
+    browser.post("/folders/#{folder.pk}/toggle").status.should eq 400
+    folder.reload.collapsed?.should be_false
+  end
+
   it "answers 404 for another user's subscription or folder" do
     user, browser = signed_in
     other = SpecAccounts.create_user("other@example.test")
@@ -234,11 +277,12 @@ describe "Feed and folder pages" do
       browser.get(path, headers: {"Turbo-Frame" => "modal"}).status.should eq(404), path
     end
     {"/feeds/#{subscription.pk}/edit", "/feeds/#{subscription.pk}/refresh", "/feeds/#{subscription.pk}/unsubscribe",
-     "/folders/#{folder.pk}/edit", "/folders/#{folder.pk}/delete"}.each do |path|
-      browser.post(path, {"title" => "Mine", "name" => "Mine"}).status.should eq(404), path
+     "/folders/#{folder.pk}/edit", "/folders/#{folder.pk}/delete", "/folders/#{folder.pk}/toggle"}.each do |path|
+      browser.post(path, {"title" => "Mine", "name" => "Mine", "collapsed" => "1"}).status.should eq(404), path
     end
     subscription.reload.title.should be_nil
     folder.reload.name.should eq "Theirs"
+    folder.collapsed?.should be_false
     other.subscriptions.all.count.should eq 1
     user.subscriptions.all.count.should eq 0
   end

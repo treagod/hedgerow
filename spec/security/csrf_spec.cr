@@ -18,11 +18,13 @@ describe "CSRF (ADR-0017)" do
     invitation, _ = Accounts::Invitation.issue(admin)
     subscription = SpecFeeds.subscribe(admin, SpecFeeds.feed)
     folder = Feeds::Folder.create!(user: admin, name: "News")
+    entry = SpecFeeds.entry(subscription.feed!, "one")
+    SpecFeeds.user_entry(admin, entry)
 
     routes = {
       "sign_in" => "/sign-in", "sign_up" => "/sign-up", "sign_out" => "/sign-out",
       "settings:theme" => "/settings/theme", "settings:locale" => "/settings/locale",
-      "settings:time_zone" => "/settings/time-zone", "settings:password" => "/settings/password",
+      "settings:time_zone" => "/settings/time-zone", "settings:shortcuts" => "/settings/shortcuts", "settings:password" => "/settings/password",
       "settings:delete_account" => "/settings/delete-account",
       "admin:user_admin" => "/admin/users/#{member.pk}/admin", "admin:user_delete" => "/admin/users/#{member.pk}/delete",
       "admin:invitations" => "/admin/invitations",
@@ -31,7 +33,13 @@ describe "CSRF (ADR-0017)" do
       "feeds:refresh" => "/feeds/#{subscription.pk}/refresh", "feeds:unsubscribe" => "/feeds/#{subscription.pk}/unsubscribe",
       "folders:new" => "/folders/new", "folders:edit" => "/folders/#{folder.pk}/edit",
       "folders:delete" => "/folders/#{folder.pk}/delete", "opml:import" => "/opml/import",
+      "folders:toggle" => "/folders/#{folder.pk}/toggle", "folders:mark_read" => "/folders/#{folder.pk}/mark-read",
+      "feeds:mark_read" => "/feeds/#{subscription.pk}/mark-read", "scopes:mark_read" => "/unread/mark-read",
+      "entries:change" => "/entries/#{entry.pk}/star",
     }
+    # One route, four changes: each needs the token.
+    paths = routes.values + %w(unstar read unread).map { |change| "/entries/#{entry.pk}/#{change}" } +
+            %w(starred today all).map { |scope| "/#{scope}/mark-read" }
     unsafe = path_rules(Marten.routes.rules).reject(&.[0].==("assets")).select do |_, rule|
       methods = rule.handler.http_method_names - %w(GET HEAD OPTIONS QUERY TRACE)
       methods.should eq(["POST"]) unless methods.empty?
@@ -39,11 +47,12 @@ describe "CSRF (ADR-0017)" do
     end
     unsafe.map(&.[0]).sort.should eq routes.keys.sort
 
-    routes.each_value do |path|
+    paths.each do |path|
       browser = Browser.new(csrf: true).sign_in_as(admin)
       browser.get("/settings") # a CSRF cookie, as a real browser would have
       response = browser.post(path, {"theme" => "dark", "admin" => "true", "email" => "admin@example.test", "password" => SpecAccounts::PASSWORD,
-                                     "name" => "Renamed", "title" => "Renamed", "url" => "https://example.test/other"})
+                                     "name" => "Renamed", "title" => "Renamed", "url" => "https://example.test/other",
+                                     "up_to" => "999999", "collapsed" => "1"})
       response.status.should eq(403), "#{path} answered #{response.status}"
     end
 
@@ -53,6 +62,9 @@ describe "CSRF (ADR-0017)" do
     Accounts::User.all.count.should eq 2
     subscription.reload.title.should be_nil
     folder.reload.name.should eq "News"
+    folder.collapsed?.should be_false
+    admin.user_entries.all.get!(entry_id: entry.pk).read?.should be_false
+    admin.user_entries.all.get!(entry_id: entry.pk).starred?.should be_false
     Feeds::Folder.all.count.should eq 1
     Feeds::Subscription.all.count.should eq 1
   end

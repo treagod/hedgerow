@@ -78,16 +78,34 @@ module Reader
       before ? Scope.older(query, before) : query
     end
 
+    # ADR-0028's `up_to`: the largest id among the scope's rows. An aggregate over the user's rows in
+    # the list: `ORDER BY id DESC LIMIT 1` is faster on SQLite, but PostgreSQL answers it by walking
+    # the primary key past other users' rows (lists_spec).
+    def up_to : Int64?
+      rows.maximum(:id).as?(Int).try(&.to_i64)
+    end
+
+    # Whether the open entry *row* shows in this list: after it was marked read it does (ADR-0003);
+    # unstarred, its card in Starred is hidden while it stays open, and shows again when starred
+    # again (owner, 2026-11-25).
+    def keeps?(row : Feeds::UserEntry) : Bool
+      kind != "starred" || row.starred?
+    end
+
     # The page with *extra* (the open entry) in its place when it sorts onto this page, so the open
-    # entry stays in its list after it was marked read (ADR-0003). *extra* comes with entry and feed.
-    def page(before : Key?, extra : Feeds::UserEntry?) : Array(Feeds::UserEntry)
-      page = page_query(before)[0...PAGE_SIZE].to_a
-      return page if extra.nil? || page.any? { |row| row.id == extra.id }
+    # entry stays in its list after it was marked read (ADR-0003), and whether a later page has rows:
+    # one row more is read to know. *extra* comes with entry and feed.
+    def page(before : Key?, extra : Feeds::UserEntry?) : {Array(Feeds::UserEntry), Bool}
+      rows = page_query(before)[0..PAGE_SIZE].to_a
+      more = rows.size > PAGE_SIZE
+      rows = rows.first(PAGE_SIZE)
+      return {rows, more} if extra.nil? || rows.any? { |row| row.id == extra.id }
 
       key = Scope.key(extra)
-      return page if before && (key <=> before) >= 0                              # an earlier page's
-      return page if page.size >= PAGE_SIZE && (key <=> Scope.key(page.last)) < 0 # a later page's
-      (page << extra).sort_by! { |row| Scope.key(row) }.reverse!.first(PAGE_SIZE)
+      return {rows, more} if before && (key <=> before) >= 0            # an earlier page's
+      return {rows, more} if more && (key <=> Scope.key(rows.last)) < 0 # a later page's
+      rows = (rows << extra).sort_by! { |row| Scope.key(row) }.reverse!
+      {rows.first(PAGE_SIZE), more || rows.size > PAGE_SIZE} # what no longer fits opens a page
     end
 
     # The neighbours of *row* in the scope's order (take `.first`): the next is older, the previous newer.

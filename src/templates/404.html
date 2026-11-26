@@ -1,0 +1,8 @@
+{% extend "layouts/auth.html" %}
+{# Marten's PageNotFound renders this for every 404: an unknown address, or another user's feed, folder or entry. #}
+{% block title %}{% translate "hedgerow.not_found.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block auth_heading %}{% translate "hedgerow.not_found.heading" %}{% endblock %}
+{% block auth_content %}
+<p class="app-section-text">{% translate "hedgerow.not_found.body" %}</p>
+<p class="app-empty-actions"><a class="button" href="{% url 'root' %}">{% translate "hedgerow.not_found.home" %}</a></p>
+{% endblock %}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic: two feeds of the fixture server (bin/fixture-server, port 4599), one in a folder. -->
+<opml version="2.0">
+  <head><title>Fixture subscriptions</title></head>
+  <body>
+    <outline text="Morning reads" title="Morning reads">
+      <outline type="rss" text="Field Notes" title="Field Notes" xmlUrl="http://127.0.0.1:4599/feeds/shell.xml?opml=1" htmlUrl="https://fieldnotes.example/"/>
+    </outline>
+    <outline type="rss" text="Many items" title="Many items" xmlUrl="http://127.0.0.1:4599/feeds/many.xml?opml=1"/>
+  </body>
+</opml>

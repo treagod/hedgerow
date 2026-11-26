@@ -52,7 +52,7 @@ describe "Admin pages (ADR-0004)" do
     second.should_not contain("user48@example.test")
     second.should contain(%(href="?page=1" rel="prev"))
     browser.get("/admin/users?page=2", headers: {"Accept-Language" => "de"}).content.should contain("Seite 2 von 2")
-    {"0", "-1", "x", ""}.each { |bad|browser.get("/admin/users?page=#{bad}").content.should contain("Page 1 of 2") }
+    {"0", "-1", "x", ""}.each { |bad| browser.get("/admin/users?page=#{bad}").content.should contain("Page 1 of 2") }
     browser.get("/admin/users?page=99").content.should contain("Page 2 of 2")
 
     browser.get("/admin/invitations").content.scan(%r{admin/invitations/\d+/revoke}).size.should eq 50
@@ -135,7 +135,7 @@ describe "Admin pages (ADR-0004)" do
     listing.should contain("Active")
     german = browser.get("/admin/invitations", headers: {"Accept-Language" => "de"}).content
     german.should contain("Aktiv")
-    german.should_not contain(listing.match!(/<td>([^<]+)<\/td>/)[1])
+    german.should_not contain(listing.match!(/<td[^>]*>([^<]+)<\/td>/)[1])
 
     browser.post("/admin/invitations/#{invitation.pk}/revoke").headers["Location"].should eq "/admin/invitations"
     Accounts::Invitation.all.count.should eq 0

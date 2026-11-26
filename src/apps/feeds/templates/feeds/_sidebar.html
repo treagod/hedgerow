@@ -15,13 +15,18 @@
     <nav class="nav-group" aria-labelledby="sidebar-feeds">
       {% translate "reader.sidebar.problem" as problem_label %}
       {% for folder in sidebar.folders %}
-      {# A summary cannot hold a link: the folder link comes first, the toggle sits on its left edge. #}
+      {# The folder link, then the toggle on its left edge: a form, so the server remembers the state (without JavaScript too); with Turbo only this frame changes. #}
       <div class="app-folder">
         <a class="nav-link" href="{{ folder.url }}"{% if folder.current %} aria-current="page"{% endif %}>{% lucide "folder" %}<span class="app-nav-label">{{ folder.name }}</span>{% if folder.count > 0 %}<span class="nav-count">{{ folder.count }}</span>{% endif %}</a>
-        <details open>
-          <summary>{% lucide "chevron-down" %}<span class="app-visually-hidden">{% translate "reader.sidebar.folder_feeds" name: folder.name %}</span></summary>
+        <form method="post" action="{{ folder.toggle_url }}" class="app-folder-toggle" data-turbo-frame="sidebar">
+          {% csrf_input %}
+          {% if sidebar.return_to %}<input type="hidden" name="next" value="{{ sidebar.return_to }}">{% endif %}
+          <input type="hidden" name="collapsed" value="{% if folder.collapsed %}0{% else %}1{% endif %}">
+          <button type="submit" id="folder-toggle-{{ folder.id }}" aria-expanded="{% if folder.collapsed %}false{% else %}true{% endif %}" aria-controls="folder-feeds-{{ folder.id }}">{% lucide "chevron-down" %}<span class="app-visually-hidden">{% translate "reader.sidebar.folder_feeds" name: folder.name %}</span></button>
+        </form>
+        <div class="app-folder-feeds" id="folder-feeds-{{ folder.id }}"{% if folder.collapsed %} hidden{% endif %}>
           {% for feed in folder.feeds %}{% include "feeds/_sidebar_feed.html" %}{% endfor %}
-        </details>
+        </div>
       </div>
       {% endfor %}
       {% for feed in sidebar.feeds %}{% include "feeds/_sidebar_feed.html" %}{% endfor %}

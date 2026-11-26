@@ -24,6 +24,9 @@ Status: Accepted (2026-11-17)
   starred → `bookmark`, today → `calendar`, all → `layers`, folder → `folder`, add feed → `plus`,
   feed problem → `triangle-alert`, settings → `settings`. Reader: open original → `external-link`,
   mark unread → `circle`.
+- Amended 2026-11-25 (owner's request in Phase 1.5): starred → `star` in the sidebar and the
+  reader (the bookmark under the name "Star" was misleading; "Star" is the app's word throughout);
+  mark unread → `mail`, mark read → `mail-open` (the circle did not say "unread").
 - An icon without `aria_label` is decorative. A button that shows only an icon has an
   `aria-label` on the button.
 - The leaf mark and the illustrations are the project's own SVG files in

@@ -11,7 +11,7 @@ module Reader
 
     alias Stamp = NamedTuple(text: String, iso: String, title: String)
     alias Card = NamedTuple(url: String, title: String, summary: String?, source: String, thumb: String?,
-      time: Stamp, state: NamedTuple(read: Bool, current: Bool, unsubscribed: Bool))
+      time: Stamp, state: NamedTuple(read: Bool, current: Bool, unsubscribed: Bool, hidden: Bool))
 
     macro included
       http_method_names :get
@@ -85,16 +85,25 @@ module Reader
       subscriptions = user.subscriptions.join(:feed).to_a
       by_feed = subscriptions.to_h { |subscription| {subscription.feed_id!, subscription} }
       current = current_row
-      rows = scope.page(before, current)
+      # ADR-0028's `up_to` before the page: an item that arrives in between may show, but stays unread.
+      up_to = scope.up_to
+      Hedgerow::Checkpoint.reach(:list_first_read)
+      rows, more = scope.page(before, current)
       open = open_row
 
       chips = {show_all: scope.show_all?, unread_url: scope.path, all_url: "#{scope.path}?show=all"} if scope.feed_ids
       context[:scope] = {kind: scope.kind, title: scope.title, edit_url: scope.edit_url, delete_url: scope.delete_url, chips: chips}
       context[:cards] = rows.map { |row| card(row, by_feed, zone, current) }
-      context[:empty] = rows.empty? ? empty_state(subscriptions) : nil # templates: only nil and false are false
+      # Starred's first page always has its empty state: CSS shows it once no card is visible (an
+      # unstarred open entry's card is hidden, `Scope#keeps?`).
+      context[:empty] = before.nil? && (rows.empty? || scope.kind == "starred") ? empty_state(subscriptions) : nil # templates: only nil and false are false
+      context[:pages] = pages(rows, more, current)
+      context[:exhausted] = before && rows.empty? ? scope.url : nil # a cursor whose rows were read meanwhile
+      context[:mark_read] = mark_read(rows, up_to)
       context[:entry] = open.try { |row| reader(row, by_feed, zone) }
       context[:sidebar] = Feeds::Sidebar.build(user, subscriptions, request.full_path)
       context[:mobile_view] = open ? "reader" : "list"
+      context[:shortcuts] = user.keyboard_shortcuts?
       context[:page_title] = open ? title(open.entry!) : scope.title
     end
 
@@ -105,8 +114,31 @@ module Reader
         url: scope.entry_url(entry.id!), title: title(entry), summary: entry.summary_text.presence,
         source: by_feed[row.feed_id!]?.try(&.display_title) || row.feed!.title || "", thumb: image(entry.image_url),
         time: {text: Hedgerow::Dates.card(published, zone), iso: published.to_rfc3339, title: Hedgerow::Dates.absolute(published, zone)},
-        state: {read: row.read?, current: current.try(&.id) == row.id, unsubscribed: !by_feed.has_key?(row.feed_id!)},
+        state: {read: row.read?, current: current.try(&.id) == row.id, unsubscribed: !by_feed.has_key?(row.feed_id!), hidden: !scope.keeps?(row)},
       )
+    end
+
+    # ADR-0003's pagination: a `before=` page sits in the frame its predecessor's "Load more" named; a
+    # full page ends with the next one, which carries `show=all` and the current entry along.
+    private def pages(rows : Array(Feeds::UserEntry), more : Bool, current : Feeds::UserEntry?)
+      frame = before.try { |key| "list-after-#{key[1]}" }
+      last = rows.last? if more
+      more = last.try do |row|
+        time, id = Scope.key(row)
+        url = "#{scope.path}?before=#{time.to_unix},#{id}" # numbers only: nothing to escape
+        url += "&show=all" if scope.show_all?
+        url += "&current=#{current.entry_id}" if current
+        {frame: "list-after-#{id}", url: url}
+      end
+      {frame: frame, more: more}
+    end
+
+    # "Mark all read" (ADR-0028): `up_to` is the largest id in the scope when the page was read, so rows
+    # that arrive later stay unread. Only on a list with cards.
+    private def mark_read(rows : Array(Feeds::UserEntry), up_to : Int64?)
+      return if rows.empty? || up_to.nil?
+      # From a later page (no JavaScript) back to the list's start: its cursor may have nothing left.
+      {url: "#{scope.path}/mark-read", up_to: up_to, next: before ? scope.url : request.full_path}
     end
 
     private def reader(row : Feeds::UserEntry, by_feed, zone : Time::Location)
@@ -114,14 +146,20 @@ module Reader
       feed = row.feed!
       subscription = by_feed[row.feed_id!]?
       {
-        title:    title(entry),
-        source:   subscription.try(&.display_title) || feed.title || "",
-        feed_url: subscription.try { |s| Marten.routes.reverse("feeds:show", id: s.id!) },
-        url:      entry.url.try { |url| url if url.matches?(%r{\Ahttps?://}i) },
-        lang:     feed.language.try { |lang| lang if lang.matches?(LANGUAGE) },
-        byline:   {author: entry.author.presence, date: Hedgerow::Dates.absolute(row.published_at!, zone), iso: row.published_at!.to_rfc3339},
-        body:     {content: entry.content_html.presence.try { |html| ImageURL.rewrite(html) }, summary: entry.summary_text.presence},
-        nav:      {
+        id:          entry.id!,
+        starred:     row.starred?,
+        star_change: row.starred? ? "unstar" : "star",
+        listed:      scope.keeps?(row), # false: its card is hidden, and list-state hides it in the live list
+        read:        row.read?,
+        here:        request.full_path,
+        title:       title(entry),
+        source:      subscription.try(&.display_title) || feed.title || "",
+        feed_url:    subscription.try { |s| Marten.routes.reverse("feeds:show", id: s.id!) },
+        url:         entry.url.try { |url| url if url.matches?(%r{\Ahttps?://}i) },
+        lang:        feed.language.try { |lang| lang if lang.matches?(LANGUAGE) },
+        byline:      {author: entry.author.presence, date: Hedgerow::Dates.absolute(row.published_at!, zone), iso: row.published_at!.to_rfc3339},
+        body:        {content: entry.content_html.presence.try { |html| ImageURL.rewrite(html) }, summary: entry.summary_text.presence},
+        nav:         {
           next:     scope.next_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },
           previous: scope.previous_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },
           back:     scope.url,

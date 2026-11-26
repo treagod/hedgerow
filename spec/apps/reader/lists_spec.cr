@@ -72,9 +72,18 @@ describe "Reading lists (ADR-0003)" do
     end
     browser.get("/later").status.should eq 404
 
-    # Their entry id as current= adds nothing; their feed and folder in the sidebar's path match nothing.
+    # Their entry id as current= adds nothing, on the first page or a later page's frame; their feed
+    # and folder answer 404 for a later page too; in the sidebar's path they match nothing.
+    mine = SpecFeeds.subscribe(user, SpecFeeds.feed("https://mine.example/feed.xml"))
+    SpecFeeds.user_entry(user, entry(mine.feed!, "mine", Time.utc - 2.hours), starred: true)
+    cursor = "#{Time.utc.to_unix},#{Int64::MAX}" # before everything
     {"/unread", "/starred", "/all"}.each do |list|
       browser.get("#{list}?current=#{theirs.id}").content.should_not contain "theirs"
+      later = browser.get("#{list}?before=#{cursor}&current=#{theirs.id}", headers: {"Turbo-Frame" => "list-after-#{Int64::MAX}"})
+      titles(later).should eq ["mine"]
+    end
+    {"/feeds/#{subscription.id}", "/folders/#{folder.id}"}.each do |list|
+      browser.get("#{list}?before=#{cursor}&show=all", headers: {"Turbo-Frame" => "list-after-#{Int64::MAX}"}).status.should eq 404
     end
     {"/feeds/#{subscription.id}", "/folders/#{folder.id}/entries/#{theirs.id}"}.each do |path|
       sidebar = browser.get("/sidebar?path=#{URI.encode_www_form(path)}")
@@ -102,7 +111,7 @@ describe "Reading lists (ADR-0003)" do
     end
     expected = {["11:00:00"], ["11:00:00", "10:59:59", "08:00:00"]}
     users.zip(expected.to_a).each do |user, titles|
-      Reader::Scope.state(user, "today", now).page(nil, nil).map(&.entry!.title).should eq titles
+      Reader::Scope.state(user, "today", now).page(nil, nil)[0].map(&.entry!.title).should eq titles
     end
 
     # /today asks the clock once per request, in the user's zone.
@@ -135,6 +144,21 @@ describe "Reading lists (ADR-0003)" do
       reader.should contain %(<div class="reader-source"><span class="app-meta-part">Gone Feed</span><span class="app-meta-part">Unsubscribed</span>)
       reader.should_not contain %(href="/feeds/#{feed.id}")
     end
+
+    # The row is still the user's: its reading actions work from both lists.
+    row = -> { user.user_entries.all.get!(entry_id: kept.id) }
+    {"/starred", "/all"}.each do |path|
+      here = "#{path}/entries/#{kept.id}"
+      browser.post("/entries/#{kept.id}/unread", {"next" => here}).headers["Location"].should eq here
+      row.call.read?.should be_false
+      page = browser.get(path).content
+      browser.post("#{path}/mark-read", {"up_to" => page.match!(/name="up_to" value="(\d+)"/)[1]}).status.should eq 302
+      row.call.read?.should be_true
+    end
+    browser.post("/entries/#{kept.id}/unstar", {"next" => "/starred"}).status.should eq 302
+    titles(browser.get("/starred")).should be_empty
+    browser.post("/entries/#{kept.id}/star", {"next" => "/starred"}).status.should eq 302
+    titles(browser.get("/starred")).should eq ["kept"]
   end
 
   it "runs every list query on an index, seeking to the cursor, without a full scan of user_entries" do
@@ -162,6 +186,12 @@ describe "Reading lists (ADR-0003)" do
       end
       {"later page" => {later, '<'}, "next" => {older, '<'}, "previous" => {newer, '>'}}.each do |query, ((sql, args), op)|
         Hedgerow::DB::Dialect.seeks?(sql, args, "published_at", op).should be_true, "#{name} #{query} walks up to its cursor: #{sql}"
+      end
+      # "Mark all read" (ADR-0028): the page's `up_to` and the UPDATE of UserEntry.mark_all_read!.
+      up_to = SpecPlans.maximum_sql(scope.rows, "id")
+      mark = SpecPlans.update_sql(scope.rows.filter(read: false, id__lte: row.id), {"read" => true.as(::DB::Any), "updated_at" => Time.utc.as(::DB::Any)})
+      {"up_to" => up_to, "mark all read" => mark}.each do |query, (sql, args)|
+        Hedgerow::DB::Dialect.full_scan?(sql, args).should be_false, "#{name} #{query} scans a table: #{sql}"
       end
     end
     sql, args = SpecPlans.count_sql(user.user_entries.filter(starred: true))

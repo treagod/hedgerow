@@ -30,7 +30,7 @@ describe "Opening an entry (ADR-0003)" do
     response.headers["Cache-Control"].should eq "no-store" # Back loads it again
     page = response.content
     page.should contain %(data-mobile-view="reader")
-    page.should contain %(<h1 class="reader-title" id="reader-title">e1</h1>)
+    page.should contain %(<h1 class="reader-title" id="reader-title" tabindex="-1">e1</h1>)
     page.should contain %(href="/unread/entries/#{entries[1].id}" data-turbo-frame="article_reader" data-turbo-action="advance" aria-current="true")
     page.should contain %(<turbo-frame id="sidebar")
     row(user, entries[1]).read?.should be_true

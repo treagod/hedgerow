@@ -5,6 +5,7 @@ module Accounts
   # it came from; only a path on this site is followed.
   class ThemeHandler < Marten::Handlers::Schema
     include SettingsPage
+    include Hedgerow::RedirectBack
     http_method_names :post
     schema ThemeSchema
     schema_context_name :theme_schema
@@ -16,13 +17,7 @@ module Accounts
     end
 
     def success_url : String
-      path = request.data["next"]?.to_s
-      local_path?(path) ? path : super
-    end
-
-    # "/unread", not "//host", "/\host" or "https://host" (browsers read a backslash as a slash).
-    private def local_path?(path : String) : Bool
-      path.starts_with?('/') && !path.starts_with?("//") && !path.matches?(/[\\\x00-\x1f\x7f]/)
+      back_or(super)
     end
   end
 end

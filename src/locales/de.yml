@@ -3,6 +3,11 @@ de:
     brand_name: "hedgerow"
     page_title: "%{title} — hedgerow"
     close: "Schließen"
+    not_found:
+      title: "Seite nicht gefunden"
+      heading: "Seite nicht gefunden"
+      body: "Unter dieser Adresse gibt es nichts, oder es gehört jemand anderem."
+      home: "Zu deinen Artikeln"
     https_required:
       title: "HTTPS erforderlich"
       heading: "Diese Instanz antwortet nur über HTTPS"
@@ -25,7 +30,7 @@ de:
   reader:
     scopes:
       unread: "Ungelesen"
-      starred: "Gespeichert"
+      starred: "Gemerkt"
       today: "Heute"
       all: "Alle Artikel"
     untitled: "Ohne Titel"
@@ -46,8 +51,8 @@ de:
         body: "Füg eine Website oder einen Feed hinzu, oder bring deine Abos aus einem anderen Feedreader mit."
         import: "OPML importieren"
       starred:
-        heading: "Noch nichts gespeichert"
-        body: "Speichere einen Artikel, damit er hier bleibt."
+        heading: "Noch nichts gemerkt"
+        body: "Merk dir einen Artikel mit dem Stern, damit er hier bleibt."
       unread:
         heading: "Alles gelesen"
         body: "Neue Artikel erscheinen hier, sobald deine Feeds sich aktualisieren."
@@ -61,6 +66,31 @@ de:
     original: "Original öffnen"
     no_content: "Der Feed liefert zu diesem Artikel keinen Text. Öffne das Original, um ihn zu lesen."
     choose: "Wähl einen Artikel aus, um ihn zu lesen."
+    star: "Merken"
+    mark_unread: "Als ungelesen markieren"
+    mark_read: "Als gelesen markieren"
+    action_failed: "Das hat nicht geklappt: Der Server war nicht erreichbar. Versuch es noch einmal."
+    past_end:
+      note: "Hier kommen keine Artikel mehr."
+      back: "Zurück zum Anfang der Liste"
+    load_more: "Mehr laden"
+    mark_all:
+      button: "Alle als gelesen markieren"
+      question: "Alle Artikel in „%{title}“ als gelesen markieren?"
+      note: "Artikel, die nach dem Laden dieser Seite ankommen, bleiben ungelesen."
+      cancel: "Abbrechen"
+      submit: "Alle als gelesen markieren"
+    keys:
+      heading: "Tastenkürzel"
+      star: "Merken oder nicht mehr merken"
+      read: "Als ungelesen oder gelesen markieren"
+      help: "Diese Tastenkürzel zeigen"
+      next_key: "j"
+      previous_key: "k"
+      star_key: "s"
+      read_key: "m"
+      original_key: "o"
+      help_key: "?"
     sidebar:
       label: "Navigation"
       open: "Feeds anzeigen"
@@ -128,7 +158,7 @@ de:
       last_error: "Letztes Problem"
       refresh: "Jetzt laden"
       unsubscribe_heading: "Abo beenden"
-      unsubscribe_body: "Entfernt den Feed und seine Einträge aus deinen Listen. Markierte Einträge bleiben unter „Markiert“."
+      unsubscribe_body: "Entfernt den Feed und seine Einträge aus deinen Listen. Gemerkte Artikel bleiben unter „Gemerkt“."
       unsubscribe: "Abo beenden"
       unsubscribe_confirm: "Das Abo dieses Feeds beenden?"
       unsubscribe_submit: "Ja, Abo beenden"
@@ -228,6 +258,9 @@ de:
         browser: "Sprache des Browsers"
         en: "English"
         de: "Deutsch"
+      shortcuts:
+        label: "Tastenkürzel mit einzelnen Tasten verwenden"
+        hint: "Die Tasten wirken auf den offenen Artikel und nicht, während du in ein Feld tippst."
       time_zone:
         heading: "Zeitzone"
         local_time: "Dort ist es jetzt %{time}"

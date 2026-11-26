@@ -6,6 +6,7 @@ module Accounts
     field :theme, :string, max_size: 8, default: "system", choices: THEMES
     field :locale, :string, max_size: 5, null: true, blank: true, choices: LOCALES
     field :time_zone, :string, max_size: 64
+    field :keyboard_shortcuts, :bool, default: true # WCAG 2.1.4: single-key shortcuts can be turned off
 
     before_validation :normalize
     validate :validate_time_zone

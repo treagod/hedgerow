@@ -7,6 +7,7 @@ module Feeds
     field :user, :many_to_one, to: Accounts::User, related: :folders, on_delete: :cascade
     field :name, :string, max_size: 100
     field :position, :int, default: 0
+    field :collapsed, :bool, default: false # in the sidebar; remembered on the server (Phase 1.5)
     field :created_at, :date_time, auto_now_add: true
     field :updated_at, :date_time, auto_now: true
 

@@ -5,20 +5,21 @@
 {% include "accounts/_admin_nav.html" with admin_page="users" %}
 {% if last_admin %}<p class="app-notice app-notice-error" role="alert">{% translate "accounts.admin.last_admin" %}</p>{% endif %}
 <div class="app-table-wrap">
-  <table class="app-table">
-    <thead>
-      <tr>
-        <th scope="col">{% translate "accounts.admin.users.email" %}</th>
-        <th scope="col">{% translate "accounts.admin.users.role" %}</th>
-        <th scope="col">{% translate "accounts.admin.users.actions" %}</th>
+  {# Roles: on phones the rows are cards (display: block), which drops a table's semantics in some browsers. #}
+  <table class="app-table" role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{% translate "accounts.admin.users.email" %}</th>
+        <th scope="col" role="columnheader">{% translate "accounts.admin.users.role" %}</th>
+        <th scope="col" role="columnheader">{% translate "accounts.admin.users.actions" %}</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {% for member in users %}
-      <tr>
-        <td>{{ member.email }}{% if member.pk == user.pk %} {% translate "accounts.admin.users.you" %}{% endif %}</td>
-        <td>{% if member.admin %}{% translate "accounts.admin.users.admin" %}{% else %}{% translate "accounts.admin.users.member" %}{% endif %}</td>
-        <td class="app-table-actions">
+      <tr role="row">
+        <td role="cell" class="app-table-email" data-label="{% translate 'accounts.admin.users.email' %}">{{ member.email }}{% if member.pk == user.pk %} {% translate "accounts.admin.users.you" %}{% endif %}</td>
+        <td role="cell" data-label="{% translate 'accounts.admin.users.role' %}">{% if member.admin %}{% translate "accounts.admin.users.admin" %}{% else %}{% translate "accounts.admin.users.member" %}{% endif %}</td>
+        <td role="cell" class="app-table-actions">
           <form method="post" action="{% url 'admin:user_admin' id: member.pk %}">
             {% csrf_input %}
             {% if member.admin %}

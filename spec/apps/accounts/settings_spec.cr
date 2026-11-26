@@ -113,6 +113,32 @@ describe "Settings (ADR-0013, 0014, 0026)" do
     browser.post("/settings/locale", {"locale" => "fr"}).status.should eq 422
   end
 
+  it "turns the single-key shortcuts off and on again, and lists them (WCAG 2.1.4)" do
+    user = SpecAccounts.create_user("user@example.test")
+    user.keyboard_shortcuts?.should be_true
+    browser = Browser.new.sign_in_as(user)
+    page = browser.get("/settings").content
+    page.should contain %(<input type="checkbox" name="shortcuts" value="1" aria-describedby="shortcuts-hint" checked>)
+    page.should contain %(<dt><kbd>j</kbd></dt><dd>Next article</dd>)
+    reader = browser.get("/unread").content
+    reader.should contain %(data-controller="list-state keyboard")
+    reader.should contain "keydown@document->keyboard#press"
+    reader.should contain %(id="keyboard-help")
+
+    # Unchecked, the box sends nothing: off. The reader then has no keys and no help for them.
+    browser.post("/settings/shortcuts", {} of String => String).status.should eq 302
+    user.reload.keyboard_shortcuts?.should be_false
+    reader = browser.get("/unread").content
+    reader.should contain %(data-controller="list-state")
+    reader.should_not contain "keyboard#press"
+    reader.should_not contain %(id="keyboard-help")
+    browser.get("/settings").content.should contain %(aria-describedby="shortcuts-hint">)
+
+    browser.post("/settings/shortcuts", {"shortcuts" => "1"}).status.should eq 302
+    user.reload.keyboard_shortcuts?.should be_true
+    browser.get("/unread").content.should contain "keydown@document->keyboard#press"
+  end
+
   it "stores a valid IANA time zone and refuses an unknown one" do
     user = SpecAccounts.create_user("user@example.test")
     user.time_zone.should eq "UTC"

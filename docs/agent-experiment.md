@@ -25,6 +25,8 @@ happened.
 | Reviewers, Phase 1.3 | Codex: `gpt-6.2-sol` effort high (session `01a209fe-1574`, gate review) and `gpt-6.2-astra` effort high (session `01a209fe-59be`, architecture and framework use), run in parallel | Both read-only |
 | Implementation agent, Phase 1.4 | Claude Code, `claude-opus-5-5`, session `e22ce749` (effort not recorded; `xhigh` recommended); owner's walk-through fixes in session `3a14a2c4` | No subagents; started both reviews itself with `codex exec` and applied the fixes |
 | Reviewers, Phase 1.4 | Codex: `gpt-6.2-sol` effort high (session `01a212b5-6daa-79c0`) and `gpt-6.2-astra` effort high (session `01a212b5-6daa-7062`), started by Opus in parallel | `-s read-only`; reports written to `tmp/reviews/` |
+| Implementation agent, Phase 1.5 | Claude Code, `claude-opus-5-5`, session `5143cdf8` (started with `--effort xhigh`; not recorded in the transcript) | No subagents; owner's walk-through, both reviews and the fixes in the same session |
+| Reviewers, Phase 1.5 | Codex: `gpt-6.2-sol` effort high (session `01a21448-35cb-7561`) and `gpt-6.2-astra` effort high (session `01a21448-35cb-7410`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.5.md` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -40,6 +42,7 @@ happened.
 | Phase 1.2 Fetching core | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` (review) | build 10:25–12:35 CET with a 66-minute usage-limit pause; review 12:42–12:51; fixes 14:12–14:55 CET, 2026-11-23 | build 267,354 + 80,747 across three subagents; review 20,866; fixes 82,016 | build 2 (prompt, one round of two questions), review 1, fixes 2 | Gate passed as delivered; review found 14 (2 high, 6 medium, 6 low); 12 fixed, 1 rejected by the owner, 1 left to the owner |
 | Phase 1.3 Feeds, subscriptions, worker | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews) | build 19:32–20:57 CET; reviews 20:59–21:17 (Sol) and 21:00–21:03 (Astra); fixes 21:17–22:40 CET, 2026-11-23 | build 251,191; Sol 36,292; Astra 5,557; fixes 206,227 | build 3 (prompt, plan approval, one question); fixes 3 (prompt, plan approval, one round of four questions) | Gate passed as delivered; Sol 12 + 6 low gate gaps, Astra 14; Opus merged them into 25 items: most fixed, a few rejected or documented by the owner's decision |
 | Phase 1.4 App shell and opening articles | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 10:20–11:25; walk-through 11:36–13:22 with a usage-limit pause; reviews 13:36–13:44 (Sol) and 13:36–13:46 (Astra); fixes 13:46–15:37 CET, 2026-11-25 | build 260,125; walk-through 111,017; Sol 16,713; Astra 16,718; fixes 217,737 | build 2 (prompt, "go on"); walk-through 3 (plus one resent duplicate); fixes 5 (review message, a request for more context on the questions, the answers plus a dialog request, two dialog-shape answers, a status prompt) | Gate passed as delivered; Sol 11 (0 high), Astra 11 (2 high); all 22 answered: most fixed, 4 rejected with reasons, 5 decided by the owner |
+| Phase 1.5 Reading actions, feed management, page matrix | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 15:54–19:45 with a usage-limit pause; walk-through 19:58–20:56; reviews 20:56–21:04 (Sol) and 20:56–21:06 (Astra); fixes 21:06–23:35 CET with a usage-limit pause, 2026-11-25 | build 217,924; walk-through 113,748; Sol 17,125; Astra 19,372; fixes 233,258 | build 2 (prompt, one round of two answers); walk-through 6; fixes 3 | Reviewed tree failed its gate after the owner's UI change; Sol 12, Astra 11 (six shared); 22 fixed, 1 rejected; the owner's populated dev database found a SQLite migration bug |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -595,3 +598,90 @@ skipped); `bin/smoke-container` passed.
   It stopped its run after about 20 seconds, still compiling, before any database access.
 - **Outside the phase.** Sol (effort medium) filled the development database for the owner's
   account, writing only under `tmp/`.
+
+## Phase 1.5: Reading actions, feed management, the full page matrix (Claude Opus 5.5, reviews GPT 6.2 Sol and Astra started by Opus)
+
+**Timeline** *(verified: Claude Code transcript `5143cdf8`, Codex transcripts `01a21448-35cb-7561`
+(Sol) and `01a21448-35cb-7410` (Astra))*:
+- Build: prompt 15:54 CET on 2026-11-25. A usage-limit pause ended at 17:52. Two owner answers at
+  19:06: amend ADR-0002 for focus handling and the star error line, and keep the list on the
+  phone. Status at 19:45: the gate was running. The prompt asked for `--effort xhigh`; the
+  transcript does not record the effort.
+- Owner's walk-through in the same session, 19:58–20:56 CET:
+  - `bin/dev` failed on the owner's populated development database. The new `collapsed`
+    migration hit "FOREIGN KEY constraint failed" on SQLite.
+  - UI points: a double checkmark, styled tooltips for the reader icons, the star icon
+    misleading, unstar in Starred not removing the card (still there after a reload), a better
+    icon for "mark unread", and previous/next arrows only useful on the phone.
+  - Two answers: an envelope icon for "mark unread", previous/next on the phone only.
+  - Two follow-ups: re-starring brings the card back; "Nothing starred yet" after the last card
+    goes.
+- Reviews: started by Opus at 20:56. Sol 20:56–21:04, Astra 20:56–21:06 CET. Two
+  `codex-auto-review` approvals (effort low) ran alongside.
+- Fixes: 21:06 to 23:35 CET. A usage-limit pause ended at 22:51. The owner asked for a shortcut
+  list (21:24) and answered two questions: shortcuts get an on/off switch in Settings, and admin
+  tables become cards on phones.
+
+**Tokens** *(verified: summed by assistant message ID; Codex `token_count` events)*: build 217,924
+output tokens, walk-through 113,748, fixes 233,258 (session 564,930); no subagents. Sol 17,125
+(8,126 reasoning), Astra 19,372 (6,099 reasoning), auto-approvals 1,833.
+
+**Reviews** *(verified: `tmp/reviews/sol-1.5.md`, `tmp/reviews/astra-1.5.md`)*:
+- **Sol**: 2 high, 7 medium, 3 low; verdict "incomplete".
+- **Astra**: 2 high, 6 medium, 3 low, plus a section on queries, framework use and replay.
+- **Overlap (six findings)**: the history test timing out in six projects, because the owner's
+  change hid "Next" on wide screens and the test still clicked it, so the reviewed tree did not
+  pass its gate; the tooltip test reading CSS too early; the folder toggle overwriting a
+  concurrent rename; the open card lost at a page boundary; "Load more" on exactly 30 rows; the
+  page walk depending on test order.
+- **Only Sol**: focus falling to `<body>`; single-key shortcuts firing from anywhere; a row
+  arriving between the list query and the `MAX(id)` cutoff; the weak ADR-0028 spec; missing
+  authorization and replay cases; the phone Invitations table clipping "Revoke".
+- **Only Astra**, from reproductions with held requests and the schema editor:
+  - a late Star answer showing the old article under the new URL;
+  - lazily loaded cards laid out side by side;
+  - the `collapsed` migration unable to roll back on populated SQLite;
+  - a plain-text 502 leaving Star silently unchanged;
+  - every `AbortError` suppressed;
+  - the cutoff's 11 ms on SQLite.
+
+**Fixes** *(verified: Opus's per-finding table against both review files)*:
+- All 23 findings are answered: 22 fixed, Astra 10 rejected with a measurement (`LIMIT 1` makes
+  PostgreSQL walk the primary key).
+- Each fixed bug got a test that failed before; Sol 7, 10 and 11 are new coverage.
+- The first gate run after the fixes failed 2 of 539 browser tests (controllers loading after a
+  first tap, focus lost to a sidebar reload). Both were fixed, and the focus tests then passed 160
+  repeated runs.
+- New `src/ext` patches, each with a spec and a draft in `docs/upstream/`: Marten's `maximum` as
+  Int32, Marten's SQLite `add_column`/`drop_column` table rebuild under `foreign_keys=true`. Turbo
+  8.0.23's frame-advance `AbortError` is recorded upstream only; it has no workaround.
+
+**Gate as reported by Opus**: 447 + 447 examples, Playwright 651 passed (539 + 112), 86 skipped;
+smoke passed, image 115 MB *(verified: PLAN gate record)*.
+
+**Gate on the final tree** *(verified: coordinator runs, 2026-11-26)*: `bin/test-all` failed once:
+447 + 447 examples passed (SQLite 2 min 24 s, PostgreSQL 2 min 11 s), Playwright SQLite 539
+passed, PostgreSQL 111 passed and 1 failed. `reading.spec.ts:244` ("an article opened past the
+first page keeps its card"), `desktop-light`, passed every assertion, then hung in
+`context.close()` until the 30 s timeout; it took 2–4 s in Opus's run. Repeated 20 times on
+PostgreSQL it passed 20 of 20, so it is flaky (1 in 21), not broken. `bin/smoke-container`
+passed.
+
+**Flake fix by the coordinator** (owner's go-ahead, 2026-11-26): the two tests that hold a
+request with `page.route` (`reading.spec.ts`, the page-boundary test and the late Star answer)
+call `page.unrouteAll({ behavior: "ignoreErrors" })` before `context.close()`, because a held
+request that Turbo cancelled stays open and `close()` waits for it. Each test then passed
+20 of 20 on both databases. Gate *(verified: coordinator runs, 2026-11-26)*: `bin/test-all`
+passed (447 + 447 examples, SQLite 2 min 21 s, PostgreSQL 2 min 14 s; Playwright 539 + 112
+passed, 86 skipped); `bin/smoke-container` passed.
+
+*(assessment)*
+- **The owner's real database found what the suite cannot.** Every spec and e2e database starts
+  empty, so a migration that only fails with rows passed everywhere. Opus proposed an upgrade test
+  on a populated database for Phase 1.6.
+- **Both reviewers caught that the tree did not pass its own gate** after the owner's UI change.
+  The owner's walk-through came between Opus's last gate run and the reviews; the review message
+  did not ask for a gate run first.
+- **Astra again reproduced instead of reading.** Its high findings came from held requests in a
+  browser and a real schema editor run.
+- **The phase grew.** The page matrix now runs 651 browser tests, against 359 in Phase 1.4.

@@ -113,6 +113,7 @@ Every route except `/health`, `/sign-in`, `/sign-up`, assets, `/manifest.webmani
 | `/sign-out` | POST | 1.1 |
 | `/settings` | GET | 1.1 |
 | `/settings/theme`, `/settings/locale`, `/settings/time-zone`, `/settings/password` | POST | 1.1 |
+| `/settings/shortcuts` (`shortcuts=1` or absent) | POST | 1.5 |
 | `/settings/delete-account` | POST | 1.1 |
 | `/admin/users`, `/admin/invitations` | GET (invitations also POST) | 1.1 |
 | `/admin/users/<id>/admin`, `/admin/users/<id>/delete`, `/admin/invitations/<id>/revoke` | POST | 1.1 |
@@ -126,8 +127,9 @@ Every route except `/health`, `/sign-in`, `/sign-up`, assets, `/manifest.webmani
 | `/unread`, `/starred`, `/today`, `/all`, `/feeds/<id>`, `/folders/<id>` | GET (`?before=<unix>,<id>`, `?show=all`, `?current=`) | 1.4 |
 | `<scope>/entries/<entry_id>` | GET, marks read (ADR-0003); 404 outside a feed or folder scope | 1.4 |
 | `/sidebar` | GET (frame) | 1.4 |
-| `/entries/<id>/star`, `/unstar`, `/read`, `/unread` | POST | 1.5 |
-| `<scope>/mark-read` (`up_to=`) | POST | 1.5 |
+| `/entries/<id>/star`, `/unstar`, `/read`, `/unread` (`next=`, a local path to go back to) | POST | 1.5 |
+| `<scope>/mark-read` (`up_to=`, `next=`; for `/feeds/<id>` and `/folders/<id>` too) | POST | 1.5 |
+| `/folders/<id>/toggle` (`collapsed=1\|0`, `next=`) | POST | 1.5 |
 | `/entries/<id>/full-text` | GET (frame), POST (throttled, ADR-0017) | 2.2 |
 | `/manifest.webmanifest`, `/sw.js`, `/offline` | GET | 3.1 |
 | `/entries/<id>/position` (`anchor`, `source`, `progress`, `at`) | POST | 3.3 |
@@ -150,6 +152,7 @@ added by that stage's migrations, not before. What is deleted when: ADR-0025.
 | `theme` | string(8), default `system` | `system` / `light` / `dark` (ADR-0013) |
 | `locale` | string(5), null | null = browser (ADR-0014) |
 | `time_zone` | string(64) | IANA name; new accounts get `HEDGEROW_DEFAULT_TIME_ZONE` (ADR-0026) |
+| `keyboard_shortcuts` | bool, default true | single-key shortcuts on or off (ADR-0002, WCAG 2.1.4) |
 | `created_at`, `updated_at` | | |
 
 ### `sessions` (ADR-0023)
@@ -210,8 +213,8 @@ added by that stage's migrations, not before. What is deleted when: ADR-0025.
 | `created_at`, `updated_at` | | |
 
 ### `folders`
-`user_id` (→ users), `name` string(100) (unique with `user_id`), `position` int, timestamps. Flat,
-one level (ADR-0018).
+`user_id` (→ users), `name` string(100) (unique with `user_id`), `position` int, `collapsed` bool
+(default false; the sidebar renders the folder closed, 1.5), timestamps. Flat, one level (ADR-0018).
 
 ### `subscriptions`
 | Column | Type | Notes |
@@ -291,7 +294,56 @@ Columns are listed in ADR-0022 §9. They reference only `users`, `entries`, `fol
 - Theme: rendered on the server from `users.theme`; signed-out pages read the `hedgerow_theme`
   cookie (ADR-0013). No theme script.
 - Stimulus controllers, Stage 1: `list-state` (selection, read styling, mobile view, sidebar reload, list scroll
-  position after Turbo updates), `keyboard` (`j`/`k` next/previous, `s` star, `m` toggle read,
-  `o` open original, `?` help dialog), `modal` (shows the `modal` frame's dialog, follows a
-  redirect), `dropzone` (OPML drop box: drag highlight, import on choosing a file).
+  position after Turbo updates, focus back on the same control by id after a frame renders, the
+  reader's error line when a form gets no answer or an answer that is no page), `keyboard` (`j`/`k` next/previous, `s` star, `m` toggle read,
+  `o` open original, `?` help dialog; each key clicks the control the server rendered, ignored
+  while typing or with a dialog or popover open; attached only while `users.keyboard_shortcuts`
+  is on, and Settings lists the keys), `modal` (shows the `modal` frame's dialog, follows a
+  redirect and focuses the new page's `h1`), `dropzone` (OPML drop box: drag highlight, import on choosing a file).
+- Reading actions (1.5) are forms that post and redirect back to `next`. The star and read forms
+  post inside `article_reader`, so with JavaScript only the reader changes (and `list-state` reloads
+  the sidebar); "Mark unread" targets `_top` and ends on the list. Unstarred in Starred, the entry
+  stays open and its card is hidden until it is starred again (`Scope#keeps?`: the card renders
+  with `hidden` and the reader with `data-unlisted`, which `list-state` follows); Starred's empty
+  state renders with the cards and shows while none is visible. "Mark all read" is a button in
+  the list header that opens a `popover` confirmation with the form (`up_to` = the largest
+  `user_entries.id` of the list at render, ADR-0028). Ids the keyboard and focus rely on:
+  `#reader-star`, `#reader-read`, `#reader-prev`, `#reader-next`, `#reader-original`,
+  `#reader-title`, `#folder-toggle-<id>`. The previous/next links show on the phone only; beside
+  the list, `j`/`k` still click them.
+- `list-state` and the reader frame (Phase 1.5 review):
+  - The reader shows the article it went to last. Each visit of `article_reader` (a card, the
+    previous/next or back link; `turbo:before-fetch-request` on the frame itself) records its
+    entry; a form's answer for another entry (`data-entry` on `.app-reader-inner`), such as a star
+    answer that arrives after `j`, is not rendered (`turbo:before-frame-render`'s `render` becomes a
+    no-op). Its change still counts: the sidebar reloads. Until `list-state` has seen a reader visit
+    (the controllers are imported after the page loads, so a first click can come earlier), every
+    answer renders.
+  - After a reader visit, the lazy pages not loaded yet get the open entry as `current=` (a busy
+    one is switched to eager loading, or Turbo 8 finishes the old URL), and the "Mark all read"
+    form's `next` becomes the reader's URL: what the server would render for that URL.
+  - Focus: when the frame re-rendered under the focus, or the focus is on a pane the phone hid,
+    it goes to the same control by id, else to the article's heading (an entry opened) or the
+    card of the article that was open (back to the list, remembered when the visit starts), else
+    the frame's heading. A card's focus counts as the reader's when the reader renders: the phone
+    hides the list, and the browser may drop the focus to `<body>` before the frame loads (a sidebar
+    reload in between syncs to the new URL). A form that
+    leads to another page (`data-turbo-frame="_top"` or outside the frames: Mark unread, Mark all
+    read) focuses the new page's `h1` on `turbo:load`, as `modal` does.
+  - An unhandled `AbortError` is dropped only within a second after a reader request was
+    cancelled (Turbo 8.0.23's re-read, docs/upstream/turbo-frame-advance-abort.md); any other is
+    reported.
+- Icon buttons in the list header and the reader toolbar show their `aria-label` as a CSS tooltip
+  (`::after`, on hover with a pointer and on keyboard focus), with the key from `data-key` while
+  the `keyboard` controller runs (`data-keyboard` on `.app-app`).
+- Pagination: a page with `PAGE_SIZE` rows ends in `<turbo-frame id="list-after-<id>"
+  loading="lazy" src="…?before=…">` around a "Load more" link; the next page answers inside a frame
+  of that id, so frames nest page by page. `show=all` and `current=` are carried. The page query
+  reads one row more than it shows, so "Load more" appears only when there is more; a cursor past
+  the end answers an empty state with a link back to the list's start. The frame is a block
+  (once loaded it holds the cards); only its link is centred.
+- Admin tables on phones (below 768 px): each row is a card, each cell under its column's name
+  (`data-label`, generated with an empty alternative text); the table keeps explicit ARIA roles.
+- Folder toggle: a form button (`aria-expanded`, `aria-controls`) posting the target state to
+  `/folders/<id>/toggle` inside the `sidebar` frame; the feeds below are `hidden` when collapsed.
 - No inline scripts, no inline styles, no inline event handlers (ADR-0017).

@@ -32,6 +32,11 @@ navigation goes through Turbo history.
   read. The page is the scope's own query; the open row is read by itself and merged in where it
   sorts onto the page, so the list query keeps its index. Pagination frames on that page carry
   `current=<entry_id>` so the entry also appears when it sorts onto a later page.
+  2026-11-25 (owner's request, Phase 1.5): Starred is the exception. An open entry that was
+  unstarred stays open in the reader, but its card is hidden; starred again, the card shows again.
+  The server renders the card with `hidden`, and with JavaScript `list-state` sets or clears
+  `hidden` when the reader frame renders. Starred's empty state is on its first page with the
+  cards and shows (CSS `:has()`) while no card is visible.
 - **Entry not in scope**: 404 when the user has no `user_entries` row for the entry, or when a
   feed or folder scope does not contain the entry's feed. State and time scopes (`/unread`,
   `/starred`, `/today`, `/all`) accept any entry the user has a row for, so a state change in the
@@ -43,6 +48,8 @@ navigation goes through Turbo history.
   prefetch's response for the click, and a prefetch does not mark read. Scope links still prefetch.
 - The reader shows **previous and next links**: the open entry's neighbours in the scope's order,
   computed with the cursor below. `j`/`k` (ADR-0002) and the Stage 3 swipe follow them.
+  2026-11-25 (owner's answer, Phase 1.5): the links are shown on the phone only; where the list
+  stands beside the reader, it is the way on, and `j`/`k` still click the links.
 - After a frame navigation the `list-state` controller (ADR-0002) moves `aria-current` to the card
   whose `href` equals the location, marks it read, sets `data-mobile-view` from the URL, and
   reloads `<turbo-frame id="sidebar">` from `/sidebar?path=<location>` so the counters are right
@@ -58,6 +65,11 @@ navigation goes through Turbo history.
   counts from the server, with and without JavaScript.
 - The phone's back control is a link to the scope URL (`<a href="/unread">`), not a script. The
   browser's back button works because each open article is a history entry.
+  2026-11-25 (owner's answer, Phase 1.5): the link targets `article_reader` with
+  `data-turbo-action="advance"`, so with JavaScript only the reader frame changes and the list
+  keeps its scroll position. On the phone the hidden list is `visibility: hidden` (positioned out of
+  the flow), not `display: none`, so it keeps its scroll position too. Without JavaScript it is still
+  a plain link to the scope URL.
 - **Lists page by cursor**, ordered `published_at DESC, user_entries.id DESC`. The cursor is
   `before=<published_at as Unix seconds>,<user_entries.id>`, meaning
   `published_at < t OR (published_at = t AND id < i)`, queried as the row value

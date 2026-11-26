@@ -3,7 +3,7 @@
 {% block turbo %}<meta name="turbo-cache-control" content="no-cache">{% endblock %}
 {% block body %}
 {# Settings, admin and the feed and folder forms in the reading shell: the sidebar, then the page where list and reader would be. #}
-<div class="app-app app-app-page">
+<div class="app-app app-app-page" data-controller="list-state" data-action="submit->list-state#remember:capture turbo:before-frame-render->list-state#remember turbo:frame-load->list-state#frameLoaded turbo:frame-missing->list-state#frameMissing">
   <aside class="app-sidebar" id="sidebar-drawer" popover aria-label="{% translate 'reader.sidebar.label' %}">
     {% include "feeds/_sidebar.html" %}
   </aside>
@@ -11,7 +11,7 @@
     <div class="app-page-inner">
       <header class="app-page-header">
         <button type="button" class="icon-button app-sidebar-drawer-trigger" popovertarget="sidebar-drawer" aria-label="{% translate 'reader.sidebar.open' %}">{% lucide "panel-left" %}</button>
-        <h1 class="app-page-heading">{% block page_heading %}{% endblock %}</h1>
+        <h1 class="app-page-heading" tabindex="-1">{% block page_heading %}{% endblock %}</h1>
       </header>
       {% block page_content %}{% endblock %}
     </div>

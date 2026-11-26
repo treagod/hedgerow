@@ -20,7 +20,7 @@ export default class extends Controller {
     const own = new URL(this.element.getAttribute("src") || "/", location.href).pathname
     if (fetchResponse.location.pathname === own) return
     event.preventDefault()
-    window.Turbo.visit(fetchResponse.location)
+    visit(fetchResponse.location)
   }
 
   // Closed (Escape, backdrop, close button) or leaving the page: empty, so the cached page and the
@@ -31,6 +31,13 @@ export default class extends Controller {
     const changed = event.type === "close" && this.hasChangedTarget
     this.element.removeAttribute("src")
     this.element.replaceChildren()
-    if (changed) window.Turbo.visit(location.href, { action: "replace" })
+    if (changed) visit(location.href, { action: "replace" })
   }
+}
+
+// The page the dialog ended in gets the focus on its heading (ADR-0002, amended 2026-11-25), not
+// <body>: the next Tab continues from there.
+function visit(url, options = {}) {
+  document.addEventListener("turbo:load", () => document.querySelector("h1[tabindex='-1']")?.focus(), { once: true })
+  window.Turbo.visit(url, options)
 }

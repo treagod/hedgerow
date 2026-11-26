@@ -17,22 +17,23 @@
 </form>
 {% if any_invitations %}
 <div class="app-table-wrap">
-  <table class="app-table">
-    <thead>
-      <tr>
-        <th scope="col">{% translate "accounts.admin.invitations.created" %}</th>
-        <th scope="col">{% translate "accounts.admin.invitations.expires" %}</th>
-        <th scope="col">{% translate "accounts.admin.invitations.status" %}</th>
-        <th scope="col">{% translate "accounts.admin.invitations.actions" %}</th>
+  {# Roles: on phones the rows are cards (display: block), which drops a table's semantics in some browsers. #}
+  <table class="app-table" role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{% translate "accounts.admin.invitations.created" %}</th>
+        <th scope="col" role="columnheader">{% translate "accounts.admin.invitations.expires" %}</th>
+        <th scope="col" role="columnheader">{% translate "accounts.admin.invitations.status" %}</th>
+        <th scope="col" role="columnheader">{% translate "accounts.admin.invitations.actions" %}</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {% for invitation in invitations %}
-      <tr>
-        <td>{{ invitation.created }}</td>
-        <td>{{ invitation.expires }}</td>
-        <td>{% if invitation.status == "active" %}{% translate "accounts.admin.invitations.active" %}{% elsif invitation.status == "used" %}{% translate "accounts.admin.invitations.used" %}{% else %}{% translate "accounts.admin.invitations.expired" %}{% endif %}</td>
-        <td class="app-table-actions">
+      <tr role="row">
+        <td role="cell" data-label="{% translate 'accounts.admin.invitations.created' %}">{{ invitation.created }}</td>
+        <td role="cell" data-label="{% translate 'accounts.admin.invitations.expires' %}">{{ invitation.expires }}</td>
+        <td role="cell" data-label="{% translate 'accounts.admin.invitations.status' %}">{% if invitation.status == "active" %}{% translate "accounts.admin.invitations.active" %}{% elsif invitation.status == "used" %}{% translate "accounts.admin.invitations.used" %}{% else %}{% translate "accounts.admin.invitations.expired" %}{% endif %}</td>
+        <td role="cell" class="app-table-actions">
           {% if invitation.status == "active" %}
           <form method="post" action="{% url 'admin:invitation_revoke' id: invitation.id %}">
             {% csrf_input %}

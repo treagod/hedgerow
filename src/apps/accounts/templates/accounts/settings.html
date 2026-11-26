@@ -43,6 +43,19 @@
   </form>
 </section>
 
+<section class="app-section" aria-labelledby="keys-heading">
+  <h2 class="app-section-heading" id="keys-heading">{% translate "reader.keys.heading" %}</h2>
+  <form method="post" action="{% url 'settings:shortcuts' %}" class="app-form">
+    {% csrf_input %}
+    <div class="app-field">
+      <label class="app-check"><input type="checkbox" name="shortcuts" value="1" aria-describedby="shortcuts-hint"{% if user.keyboard_shortcuts %} checked{% endif %}> {% translate "accounts.settings.shortcuts.label" %}</label>
+      <p class="app-field-hint" id="shortcuts-hint">{% translate "accounts.settings.shortcuts.hint" %}</p>
+    </div>
+    <button type="submit" class="button button-secondary">{% translate "accounts.settings.save" %}</button>
+  </form>
+  {% include "reader/_keys.html" %}
+</section>
+
 <section class="app-section" aria-labelledby="password-heading">
   <h2 class="app-section-heading" id="password-heading">{% translate "accounts.settings.password.heading" %}</h2>
   <form method="post" action="{% url 'settings:password' %}" class="app-form">

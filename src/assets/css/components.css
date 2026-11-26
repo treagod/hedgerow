@@ -54,6 +54,8 @@
   .empty-state img { width: min(260px, 85%); height: auto; }
   .empty-state h2 { margin: var(--space-4) 0 var(--space-2); font-family: var(--font-display); font-size: 1.6rem; }
   .empty-state p { color: var(--color-text-muted); line-height: 1.55; }
+  /* Starred renders its empty state with its cards (reader/_list.html): shown only while no card is visible. */
+  .app-list-scroll:has(.article-preview:not([hidden])) .empty-state { display: none; }
 
   .mobile-tab { display: flex; min-width: 64px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; font-size: var(--text-xs); color: var(--color-text-muted); border: none; background: none; }
   .mobile-tab[aria-current="page"] { color: var(--color-accent); font-weight: 700; }
@@ -181,12 +183,22 @@
   .app-table th, .app-table td { padding: var(--space-3) var(--space-4); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border); }
   .app-table tbody tr:last-child td { border-bottom: 0; }
   .app-table th { color: var(--color-text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-  .app-table td:first-child { overflow-wrap: anywhere; }
+  .app-table-email { overflow-wrap: anywhere; } /* long addresses break anywhere; dates and words do not */
   .app-table-actions form { display: inline-block; margin: 2px var(--space-2) 2px 0; }
+  /* Phones: each row a card, each value under its column's name; nothing scrolls sideways (owner,
+     2026-11-25). The name is generated text with an empty alternative, so it is not read twice. */
+  @media (max-width: 767px) {
+    .app-table-wrap { overflow: visible; border: 0; border-radius: 0; background: none; }
+    .app-table, .app-table tbody, .app-table tr, .app-table td { display: block; }
+    .app-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .app-table tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+    .app-table td, .app-table tbody tr:last-child td { padding: var(--space-2) var(--space-4); border: 0; }
+    .app-table td[data-label]::before { content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--color-text-muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  }
   .app-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); margin: var(--space-4) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
 
   /* The reading shell (ADR-0002, ADR-0003): demo.html's inline styles as classes, chips as links,
-     Lucide icons in navigation, folders as <details>, the sidebar's theme form and artwork. */
+     Lucide icons in navigation, folders with a toggle the server remembers, the sidebar's theme form and artwork. */
   a.chip { text-decoration: none; }
   .chip[aria-current="page"] { background: var(--color-accent); color: var(--color-accent-foreground); }
   .app-sidebar-brand { display: flex; align-items: center; justify-content: space-between; margin: 0 9px 27px; }
@@ -195,14 +207,16 @@
   .nav-link .app-feed-problem { color: var(--color-danger); }
   .app-folder { position: relative; }
   .nav-group .app-folder > .nav-link { padding-left: 42px; font-weight: 550; }
-  .app-folder summary {
-    position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center;
-    width: 40px; height: 40px; border-radius: var(--radius-md); color: var(--color-text-muted); list-style: none; cursor: pointer;
+  .app-folder-toggle { position: absolute; top: 0; left: 0; margin: 0; }
+  .app-folder-toggle button {
+    display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: var(--radius-md); color: var(--color-text-muted); background: transparent; cursor: pointer;
   }
-  .app-folder summary::-webkit-details-marker { display: none; }
-  .app-folder summary svg { width: 16px; height: 16px; }
-  .app-folder details:not([open]) summary svg { transform: rotate(-90deg); }
-  .nav-group .app-folder details > .nav-link { padding-left: 68px; }
+  .app-folder-toggle button:hover { color: var(--color-text); }
+  .app-folder-toggle svg { width: 16px; height: 16px; transition: transform .15s; }
+  .app-folder-toggle button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+  .app-folder-toggle[aria-busy="true"] button { cursor: progress; }
+  .nav-group .app-folder-feeds > .nav-link { padding-left: 68px; }
   .app-sidebar-links { margin-top: var(--space-6); }
   .app-sidebar-links form { margin: 0; }
   .app-sidebar-footer .app-theme-form { padding: 0 var(--space-3) var(--space-2); }
@@ -225,6 +239,43 @@
   .app-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 
   .app-reader-actions { display: flex; gap: 2px; margin-left: auto; }
+  .app-reader-action { margin: 0; }
+  /* The star button of the design system: pressed, not pressed, pending (Turbo marks the form busy), error. */
+  .app-star[aria-pressed="true"] { color: var(--color-accent); }
+  .app-star[aria-pressed="true"] svg { fill: currentColor; }
+  .app-reader-action[aria-busy="true"] .icon-button { opacity: .55; cursor: progress; }
+
+  /* Tooltips for the icon buttons of the list header and the reader: the button's own label, after a
+     short hover (pointer devices only) or at once on keyboard focus. Both groups sit at the right
+     edge, so the tooltip hangs left from the button's right edge and never leaves the pane. The key
+     shows only while the keyboard controller runs (`data-keyboard`). */
+  :is(.app-list-actions, .app-reader-actions) .icon-button { position: relative; }
+  :is(.app-list-actions, .app-reader-actions) .icon-button::after {
+    content: attr(aria-label); position: absolute; top: calc(100% + var(--space-1)); right: 0; z-index: 10;
+    padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);
+    color: var(--color-canvas); background: var(--color-text); box-shadow: var(--shadow-panel);
+    font: 500 var(--text-xs)/1.4 var(--font-ui); white-space: nowrap;
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--transition-fast), visibility var(--transition-fast);
+  }
+  [data-keyboard] :is(.app-list-actions, .app-reader-actions) .icon-button[data-key]::after { content: attr(aria-label) " · " attr(data-key); }
+  :is(.app-list-actions, .app-reader-actions) .icon-button:focus-visible::after { opacity: 1; visibility: visible; }
+  @media (hover: hover) {
+    :is(.app-list-actions, .app-reader-actions) .icon-button:hover::after { opacity: 1; visibility: visible; transition-delay: .4s; }
+  }
+  .app-action-error { margin: 0 0 var(--space-6); color: var(--color-danger); font-size: var(--text-sm); text-align: right; }
+  /* A block: once the next page has loaded, the frame holds its cards. */
+  .app-list-more { display: block; }
+  .app-list-more > .button { display: flex; width: fit-content; margin: var(--space-4) auto var(--space-6); }
+  .app-keys { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-3) var(--space-4); align-items: center; margin: 0; }
+  .app-keys dt, .app-keys dd { margin: 0; }
+  .app-section .app-keys { margin-top: var(--space-6); }
+  .app-check { display: flex; align-items: center; gap: var(--space-2); font-weight: 500; }
+  .app-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
+  .app-keys kbd {
+    display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 var(--space-2);
+    border: 1px solid var(--color-border-input); border-radius: var(--radius-sm); background: var(--color-surface-subtle);
+    font: 600 var(--text-sm) / 1 var(--font-ui);
+  }
   .reader-source a { color: inherit; text-decoration: none; }
   .reader-source a:hover { text-decoration: underline; }
   .app-reader-note { color: var(--color-text-muted); font-size: var(--text-sm); }

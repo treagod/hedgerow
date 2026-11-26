@@ -6,6 +6,7 @@ module Accounts
     path "/theme", ThemeHandler, name: "theme"
     path "/locale", LocaleHandler, name: "locale"
     path "/time-zone", TimeZoneHandler, name: "time_zone"
+    path "/shortcuts", ShortcutsHandler, name: "shortcuts"
     path "/password", PasswordHandler, name: "password"
     path "/delete-account", DeleteAccountHandler, name: "delete_account"
   end

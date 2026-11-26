@@ -135,8 +135,10 @@ test("opening a card: entry URL, reader, current and read card, lower count; Bac
   await shot(page, testInfo, "entry");
 
   // The next article, then Back twice without a reload: each page shows the server's state again,
-  // not a snapshot from before the articles were read.
-  await page.getByRole("link", { name: "Next article" }).click();
+  // not a snapshot from before the articles were read. The phone has the reader's Next link; wider
+  // screens have the list beside the reader (the link is shown on the phone only).
+  if (phone(testInfo)) await page.getByRole("link", { name: "Next article" }).click();
+  else await page.locator(".article-preview").nth(1).click();
   await expect(page).toHaveURL((url) => /\/unread\/entries\/\d+$/.test(url.pathname) && url.pathname !== entryPath);
   await expect(unreadCount(page)).toHaveText(String(before - 2));
   await page.goBack();
@@ -158,6 +160,14 @@ test("opening a card: entry URL, reader, current and read card, lower count; Bac
   await second.page.goto(entryPath);
   await expectOpen(second.page, before - 2);
   await second.context.close();
+
+  // Mark unread ends on the list; Back opens the article again, which marks it read again (ADR-0003).
+  await page.getByRole("button", { name: "Mark unread" }).click();
+  await expect(page).toHaveURL(/\/unread$/);
+  await expect(unreadCount(page)).toHaveText(String(before - 1));
+  await page.goBack();
+  await expect(page).toHaveURL((url) => url.pathname === entryPath);
+  await expectOpen(page, before - 2);
 
   if (phone(testInfo)) {
     await page.getByRole("link", { name: "Back to the list" }).click();
@@ -276,7 +286,7 @@ test("add feed, new folder and OPML import open in a dialog; settings keep the s
   await expect(page.getByRole("heading", { level: 1, name: "Reading" })).toBeVisible();
   // The folder's open/close toggle is a full target of the design system (40 × 40 px).
   await openSidebar();
-  const toggle = (await sidebar.locator(".app-folder summary").first().boundingBox())!;
+  const toggle = (await sidebar.locator(".app-folder-toggle button").first().boundingBox())!;
   expect(Math.min(toggle.width, toggle.height)).toBeGreaterThanOrEqual(40);
   if (width(testInfo) < 1200) await page.keyboard.press("Escape");
 

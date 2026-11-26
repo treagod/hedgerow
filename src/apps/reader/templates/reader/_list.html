@@ -22,6 +22,21 @@
   <p>{% translate "reader.empty.other.body" %}</p>
   {% endif %}
 </div>
-{% else %}
-{% for card in cards %}{% include "reader/_card.html" %}{% endfor %}
 {% endif %}
+{# Starred renders its empty state above its cards; CSS shows it once no card is visible (an unstarred open entry's card is hidden). #}
+{# A later page answers into the frame its predecessor's "Load more" named (ADR-0003). #}
+{% if pages.frame %}<turbo-frame id="{{ pages.frame }}">{% endif %}
+{% for card in cards %}{% include "reader/_card.html" %}{% endfor %}
+{% if exhausted %}
+<div class="empty-state">
+  <p>{% translate "reader.past_end.note" %}</p>
+  <p><a class="button button-secondary" href="{{ exhausted }}">{% translate "reader.past_end.back" %}</a></p>
+</div>
+{% endif %}
+{% if pages.more %}
+{# Loads itself when it scrolls into view; without JavaScript the link opens the next page. #}
+<turbo-frame id="{{ pages.more.frame }}" class="app-list-more" loading="lazy" src="{{ pages.more.url }}">
+  <a class="button button-secondary" href="{{ pages.more.url }}">{% translate "reader.load_more" %}</a>
+</turbo-frame>
+{% endif %}
+{% if pages.frame %}</turbo-frame>{% endif %}

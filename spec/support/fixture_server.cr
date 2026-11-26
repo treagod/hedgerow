@@ -8,6 +8,8 @@ module HedgerowTest
   # Standalone local fixture HTTP server for specs and Playwright (ADR-0020).
   # Serves `spec/fixtures/` and `/health`, tracking per-path request counts and
   # overlapping concurrent requests so specs can assert fetch frequency and serialization.
+  # `/requests?resource=<path?query>` answers how often that exact URL was asked for (Playwright,
+  # which cannot call into this process: a unique query keeps other tests' requests out).
   class FixtureServer
     getter port : Int32
     getter fixtures_root : String
@@ -15,6 +17,7 @@ module HedgerowTest
     @server : HTTP::Server
     @mutex = Mutex.new
     @counts = Hash(String, Int32).new(0)
+    @resources = Hash(String, Int32).new(0)
     @requests = [] of String
     @headers = {} of String => HTTP::Headers
     @in_flight = 0
@@ -88,6 +91,7 @@ module HedgerowTest
     def reset_stats! : Nil
       @mutex.synchronize do
         @counts.clear
+        @resources.clear
         @requests.clear
         @headers.clear
         @in_flight = 0
@@ -107,6 +111,13 @@ module HedgerowTest
         context.response.print("ok")
         return
       end
+      if path == "/requests"
+        resource = context.request.query_params["resource"]? || ""
+        context.response.content_type = "text/plain; charset=utf-8"
+        context.response.print(@mutex.synchronize { @resources[resource] })
+        return
+      end
+      @mutex.synchronize { @resources[context.request.resource] += 1 }
 
       host = context.request.headers["Host"]? || ""
       @mutex.synchronize { @headers[path] = context.request.headers.dup }
