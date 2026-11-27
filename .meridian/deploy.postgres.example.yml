@@ -32,6 +32,8 @@ servers:
     hosts:
       - 192.0.2.10
     cmd: /app/bin/manage worker
+    # On SIGTERM the worker waits up to 35 s for the fetches it started; Meridian's default is 30 s.
+    stop_timeout: 40
 
 # Meridian gives every role the same environment; the worker command ignores the two worker settings.
 env:

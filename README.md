@@ -144,7 +144,7 @@ unset password
 
 Meridian doesn't say which addresses its Caddy connects from, so the examples look up the subnet of its network `meridian-proxy` on the server at every deploy and store it as the secret `HEDGEROW_TRUSTED_PROXIES` (see the comment in the hook). Until the first deploy has run, `meridian check` reports that secret as missing. Other apps Meridian runs behind the same Caddy share that network, so Hedgerow believes their forwarded headers too; run it on a server of its own if you don't trust them.
 
-Meridian stops a container after 10 seconds. A fetch still running then is cut off, and its feed is fetched again within 5 minutes.
+The examples give the worker 40 seconds to stop (`stop_timeout: 40`), so a fetch in progress can finish; the key needs a Meridian release after 0.1.0-alpha.3. On a reboot the server's own stop limit for the deploy user's services applies, and it can be shorter (`systemctl show "user@$(id -u).service" -p TimeoutStopUSec`). A fetch cut off then is fetched again within 5 minutes.
 
 ## Accounts
 
