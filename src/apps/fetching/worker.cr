@@ -180,7 +180,7 @@ module Fetching
       return if url == feed.url || (key != feed.url_key && Feeds::Feed.filter(url_key: key).exists?)
 
       Hedgerow::Checkpoint.reach(:feed_moving)
-      Feeds::Feed.filter(pk: feed.pk).update(url: url, url_key: key)
+      feed.update_columns(url: url, url_key: key)
     rescue error
       Log.warn(exception: error) { "feed #{feed.pk}: not moved to #{url}" }
     end

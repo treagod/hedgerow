@@ -23,7 +23,7 @@ module Feeds
     def save_record : Nil
       title = schema.title.presence
       title = nil if title == record.feed!.title
-      user.subscriptions.filter(pk: record.pk).update(title: title, folder_id: schema.folder_id.try(&.to_i64), updated_at: Time.utc)
+      record.update_columns(title: title, folder_id: schema.folder_id.try(&.to_i64), updated_at: Time.utc)
     end
 
     # From the dialog back to the list, which shows the new name and folder; the page stays with a notice.

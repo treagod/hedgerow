@@ -80,7 +80,7 @@ module Feeds
           feed = Feed.get!(url_key: key)
           if inserted
             etag, last_modified = Fetching::Worker.validators(found.headers)
-            Feed.filter(pk: feed.pk).update(last_fetched_at: now, last_success_at: now, etag: etag, last_modified: last_modified)
+            feed.update_columns(last_fetched_at: now, last_success_at: now, etag: etag, last_modified: last_modified)
             Ingest.write(feed, found.feed, rows, now)
           end
           add_subscription(user_id, feed.pk!.as(Int64), now)

@@ -11,8 +11,7 @@ module Accounts
     schema_context_name :theme_schema
 
     def process_valid_schema
-      User.filter(pk: user.pk).update(theme: schema.theme!, updated_at: Time.utc)
-      user.theme = schema.theme!
+      user.update_columns(theme: schema.theme!, updated_at: Time.utc)
       super
     end
 

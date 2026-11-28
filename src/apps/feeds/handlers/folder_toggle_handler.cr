@@ -7,15 +7,14 @@ module Feeds
     include Hedgerow::RedirectBack
     http_method_names :post
 
-    # One UPDATE of the two columns, as the rename does: saving the loaded folder would write its old
-    # name over a rename from another tab.
+    # Only the two columns, as the rename does: saving the loaded folder would write its old name
+    # over a rename from another tab.
     def post
-      folder = user.folders.filter(pk: params["id"])
-      raise Marten::HTTP::Errors::NotFound.new("Not found") unless folder.exists?
+      folder = user.folders.get(pk: params["id"]) || raise Marten::HTTP::Errors::NotFound.new("Not found")
       collapsed = {"1" => true, "0" => false}[request.data["collapsed"]?.to_s]?
       raise Marten::HTTP::Errors::SuspiciousOperation.new("collapsed must be 1 or 0") if collapsed.nil?
       Hedgerow::Checkpoint.reach(:folder_toggling)
-      folder.update(collapsed: collapsed, updated_at: Time.utc)
+      folder.update_columns(collapsed: collapsed, updated_at: Time.utc)
       redirect(back_or("/"))
     end
   end

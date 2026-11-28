@@ -73,6 +73,8 @@ module Feeds
         Queries.fan_out(feed.pk!.as(Int64), new_ids, now)
         guids = parsed.entries.map(&.guid)
         feed.entries.filter(guid__in: guids).update(last_seen_at: now) unless guids.empty?
+        # Not `feed.update_columns`: it would set `last_parsed_at` on `feed`, and the worker's SQLITE_BUSY
+        # retry with the same `feed` would then skip `first_parse`.
         Feed.filter(pk: feed.pk).update(title: title, site_url: fit(parsed.site_url), language: parsed.language.try(&.[0, 16]),
           last_parsed_at: now, updated_at: now)
         # Names copied from another reader must not freeze the feed's own title (ADR-0027).

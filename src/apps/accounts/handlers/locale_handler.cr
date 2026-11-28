@@ -8,7 +8,7 @@ module Accounts
     schema_context_name :locale_schema
 
     def process_valid_schema
-      User.filter(pk: user.pk).update(locale: schema.locale.presence, updated_at: Time.utc)
+      user.update_columns(locale: schema.locale.presence, updated_at: Time.utc)
       super
     end
   end

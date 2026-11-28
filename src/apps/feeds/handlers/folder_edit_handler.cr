@@ -20,7 +20,7 @@ module Feeds
     end
 
     def save_record : Nil
-      user.folders.filter(pk: record.pk).update(name: schema.name!, updated_at: Time.utc)
+      record.update_columns(name: schema.name!, updated_at: Time.utc)
     end
 
     # From the dialog back to the list, which shows the new name; the page stays with a notice.

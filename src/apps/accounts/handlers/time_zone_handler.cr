@@ -8,7 +8,7 @@ module Accounts
     schema_context_name :time_zone_schema
 
     def process_valid_schema
-      User.filter(pk: user.pk).update(time_zone: schema.time_zone!, updated_at: Time.utc)
+      user.update_columns(time_zone: schema.time_zone!, updated_at: Time.utc)
       super
     end
   end

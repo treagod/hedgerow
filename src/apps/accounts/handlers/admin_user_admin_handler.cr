@@ -11,10 +11,9 @@ module Accounts
       end
 
       admin = value == "true"
-      users = User.filter(pk: target.pk)
       if admin
-        users.update(admin: true, updated_at: Time.utc)
-      elsif !target.without_removing_last_admin { users.update(admin: false, updated_at: Time.utc) }
+        target.update_columns(admin: true, updated_at: Time.utc)
+      elsif !target.without_removing_last_admin { target.update_columns(admin: false, updated_at: Time.utc) }
         return redirect("#{reverse("admin:users")}?error=last_admin")
       end
       return redirect(reverse("settings:index")) if !admin && target.pk == Accounts.current_user(request).try(&.pk)
