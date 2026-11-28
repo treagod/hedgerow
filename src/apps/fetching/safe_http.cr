@@ -41,6 +41,12 @@ module Fetching
 
     record Redirect, status : Int32, url : URI
 
+    # The WHATWG Encoding Standard's labels for windows-1252, as browsers read them: iconv's own
+    # ISO-8859-1 and US-ASCII would turn € „ “ – (0x80–0x9F) into control characters or drop them.
+    WINDOWS_1252 = Set{"ansi_x3.4-1968", "ascii", "cp1252", "cp819", "csisolatin1", "ibm819", "iso-8859-1",
+                       "iso-ir-100", "iso8859-1", "iso88591", "iso_8859-1", "iso_8859-1:1987", "l1", "latin1",
+                       "us-ascii", "windows-1252", "x-cp1252"}
+
     record Result, status : Int32, headers : HTTP::Headers, body : Bytes, url : URI, redirects : Array(Redirect) do
       # The body as a String (ADR-0008): UTF-8 is never transcoded (a byte order mark stays; the
       # feed parser drops it), other charsets are converted, an unknown one falls back to UTF-8
@@ -49,6 +55,7 @@ module Fetching
         charset = self.charset
         return utf8 if charset.nil? || charset.matches?(/\Autf-?8\z/i)
 
+        charset = "WINDOWS-1252" if WINDOWS_1252.includes?(charset.downcase)
         String.new(body, charset, invalid: :skip)
       rescue ArgumentError
         utf8

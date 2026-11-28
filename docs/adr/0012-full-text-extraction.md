@@ -15,6 +15,8 @@ on 3. Mozilla's own implementation lost every code block on two articles.
   1. class and id matching ignores utility-CSS tokens (any token containing `:`, `[` or `/`, and
      `overflow-*`);
   2. conditional cleaning never removes a block that contains a `<pre>` or a data table.
+  Unlike the spike, it also turns `<br><br>` chains into `<p>` (Readability.js's `_replaceBrs`)
+  and resolves relative URLs against `<base href>` when the page has one.
   The file carries Mozilla's Apache-2.0 notice (ADR-0019).
 - **Feed first.** The reader shows the feed's content. Extraction runs only when
   - the subscription's `full_text` setting is `always`, or
@@ -41,8 +43,8 @@ on 3. Mozilla's own implementation lost every code block on two articles.
 - Paywall detection cannot be complete: the spike found a subscriber-only page with no signal at
   all, where every extractor returned the teaser. The always-visible link to the original is the
   answer to that, not more heuristics.
-- Known gaps of the port, none of which showed in the spike: no `<br><br>` to `<p>` conversion, no
-  byline or date extraction, no multi-page articles, no pages that render their text with
+- Known gaps of the port, none of which showed in the spike: no byline or date extraction (the
+  feed has both), no multi-page articles, no pages that render their text with
   JavaScript.
 - Extraction quality is guarded by fixtures in `spec/fixtures/extraction/`. They must be synthetic
   or freely licensed; the spike's pages are private and stay out of the repository.

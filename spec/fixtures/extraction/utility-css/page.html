@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parsing feeds without a DOM</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="bg-white text-slate-900 antialiased dark:bg-slate-950">
+<div class="min-h-screen md:flex">
+  <aside class="hidden md:block w-1/4 border-r">
+    <a href="/" class="font-bold">notes.example</a>
+    <a href="/tags/">All posts by tag</a>
+    <a href="/now/">What I am doing now</a>
+  </aside>
+  <main class="flex-1 overflow-hidden px-4 md:px-8">
+    <article class="prose max-w-none [&_p]:mt-4 [&_pre]:my-6 lg:prose-lg">
+      <h1 class="text-3xl font-bold tracking-tight">Parsing feeds without a DOM</h1>
+      <p class="text-lg text-slate-600">Most feed readers parse a feed into a full document tree before they look at a single entry. For a reader that fetches thousands of feeds a day, that is a lot of memory spent on structure nobody reads.</p>
+      <p>This post walks through a pull parser instead: it reads one event at a time, keeps only the fields it needs, and throws the rest away as soon as it has seen it.</p>
+      <div class="group-[.is-code-tabs]:hidden overflow-hidden rounded-lg md:flex">
+        <div class="overflow-x-auto w-1/2 md:w-full">
+          <pre class="language-crystal"><code class="language-crystal">def each_entry(io : IO, &amp;)
+  reader = XML::Reader.new(io)
+  while reader.read
+    yield reader.expand if reader.name == "entry"
+  end
+end</code></pre>
+        </div>
+      </div>
+      <p>The loop never holds more than one entry in memory. The caller decides what to keep, which also makes the parser easy to test with small inputs.</p>
+      <ul class="list-disc pl-6 [&amp;>li]:mt-2 overflow-hidden">
+        <li>Memory use stays flat no matter how long the feed is.</li>
+        <li>A broken entry near the end does not cost the entries before it.</li>
+        <li>The same code reads RSS and Atom, because both are only a stream of XML events.</li>
+      </ul>
+      <p>Reading a single field is the next step. The reader stops at the element's start tag, so the text has to be collected until the matching end tag arrives.</p>
+      <div class="group-[.is-code-tabs]:hidden overflow-hidden rounded-lg md:flex">
+        <div class="overflow-x-auto w-1/2 md:w-full">
+          <pre class="language-crystal"><code class="language-crystal">def text_of(reader : XML::Reader) : String
+  String.build do |io|
+    depth = reader.depth
+    while reader.read &amp;&amp; reader.depth &gt; depth
+      io &lt;&lt; reader.value if reader.node_type.text?
+    end
+  end
+end</code></pre>
+        </div>
+      </div>
+      <div class="rounded border-l-4 md:hidden lg:block overflow-hidden p-4">
+        <p>This reader skips comments and processing instructions; a real feed parser also has to handle entities, CDATA sections and the odd byte order mark.</p>
+      </div>
+      <p>With both helpers in place, the whole parser fits on one screen. Dates are the only field that needs more than a few lines, because feeds write them in every format imaginable.</p>
+      <div class="group-[.is-code-tabs]:hidden overflow-hidden rounded-lg md:flex">
+        <div class="overflow-x-auto w-1/2 md:w-full">
+          <pre class="language-crystal"><code class="language-crystal">FORMATS = ["%a, %d %b %Y %H:%M:%S %z", "%Y-%m-%dT%H:%M:%S%:z"]
+
+def parse_date(value : String) : Time?
+  FORMATS.each { |format| return Time.parse(value, format, Time::Location::UTC) rescue nil }
+  nil
+end</code></pre>
+        </div>
+      </div>
+      <p>The complete version, with tests for the twelve date formats I have met so far, is in the repository linked at the top of this page.</p>
+    </article>
+  </main>
+</div>
+<footer class="border-t py-8 text-sm md:text-center">
+  <p>Built with a static site generator and too much coffee.</p>
+</footer>
+</body>
+</html>

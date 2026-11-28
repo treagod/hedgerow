@@ -1,0 +1,8 @@
+# Synthetic robots.txt for spec/apps/extraction/robots_spec.cr: everyone else is shut out,
+# Hedgerow may read everything except /private/.
+User-agent: *
+Disallow: /
+
+User-agent: Hedgerow
+Disallow: /private/
+Allow: /

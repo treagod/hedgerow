@@ -841,7 +841,9 @@ Gate: `bin/test-all`.
   navigation, related links, comments and a cookie banner; a page styled with utility CSS classes
   (`md:flex`, `[&_p]:mt-4`, `w-1/2`, `overflow-hidden`) holding code blocks (deviation 1); an
   article whose code blocks and data table sit in a link-heavy block (deviation 2); an ISO-8859-1
-  page with umlauts; a page with no article (under 200 characters, `failed`). Every case: all
+  page with umlauts; a page whose paragraphs are only separated by `<br><br>` (the output has
+  `<p>` elements); a page with `<base href>` on another path, whose relative image and link URLs
+  resolve against it; a page with no article (under 200 characters, `failed`). Every case: all
   `expected.txt` lines present, no `absent.txt` line present, output passes the sanitizer
   unchanged.
 - `spec/apps/extraction/paywall_spec.cr`: JSON-LD `isAccessibleForFree` as `false`, `"False"` and
@@ -849,15 +851,177 @@ Gate: `bin/test-all`.
 - `spec/apps/extraction/robots_spec.cr`: `Disallow`, `Allow` precedence, wildcards and `$`,
   the `Hedgerow` group over `*`, a missing robots.txt allows, a 5xx disallows, a 24 h cache.
 
-- [ ] `src/apps/extraction/readability.cr` from `docs/spike/own_extractor.cr`, with the Apache-2.0
+Gate passed (2026-11-28, after the review fixes): `bin/test-all` — SQLite 531 examples (2 min 29 s), PostgreSQL 531 examples (2 min 22 s), Playwright 651 passed (539 SQLite full matrix in 4.2 min + 112 PostgreSQL subset in 56 s), 86 skipped (as in 1.5), 0 failed, 11 min 57 s in all. The first pass (2026-11-27, before the reviews) had 497 examples per database and the same Playwright counts.
+
+The specs: `spec/apps/extraction/readability_spec.cr` (the eight fixture cases with the PLAN's extra
+assertions per case, each also checked for the same links, images, code blocks, tables and headings
+before and after sanitizing; `<base>` edge cases, a page that isn't valid UTF-8, paragraphs directly
+in `<body>`; one example per Readability.js rule the review found missing; the work limit; the
+hostile pages and the generated large page), `paywall_spec.cr`, `robots_spec.cr`, and the specs of
+the three patches in `spec/hedgerow/` (`lexbor_bounded_parse_spec.cr`, `iconv_skip_invalid_spec.cr`,
+`uri_port_overflow_spec.cr`).
+
+Review (2026-11-28, two reviews). Every fixed bug has an example that fails on the code before the
+fixes; 32 examples do. The new ones that pass there guard new code: the work counts, the sanitizer
+structure check, a fragment parse after a bounded one, JSON-LD only, the scheme and host cache key.
+- **Hostile input outside the budget.** `<noscript>` content was parsed again without limits (150,000
+  escaped `<option>`: minutes); now lexbor's own elements are used, since it parses without
+  scripting. lexbor is also quadratic in the attributes of one tag (20,000: 0.5 s; 400,000:
+  minutes), and it keeps about 200 bytes per element outside the GC (1.7 million `<a>`: 352 MB).
+  `Lexbor::Parser.bounded` now also refuses a tag with more than 128 attributes and a page with more
+  than 300,000 nodes, from a token callback between lexbor's tokenizer and its tree.
+- **Exceptions where nil was promised.** A port beyond Int32 made Crystal's `URI.parse` raise
+  `OverflowError`: in a `<base href>`, in robots, and inside the sanitize shard, where
+  `Sanitizer.clean` turned it into `Refused`. Patch `src/ext/crystal_uri_port_overflow.cr`, draft
+  `docs/upstream/crystal-uri-port-overflow.md`.
+- **Readability.js.** The port follows 0.6.0, not 0.5.0 (its `NEGATIVE`, text-density and data-table
+  rules were already 0.6.0's); the header and `THIRD_PARTY_NOTICES.md` now say so. Brought in line
+  with it:
+  - `<div>` paragraphs become `<p>` (conditional cleaning deleted them);
+  - `<form>` and `<fieldset>` are cleaned conditionally, not stripped;
+  - only the first `<h1>`/`<h2>` that repeats the title goes, by similarity;
+  - a paragraph scores from 2 points, and `<html>` isn't scored;
+  - `<a>`, `<del>` and `<ins>` are phrasing only when their content is;
+  - `ancestor?` looks 3 levels up, and `href="#"` counts as a whole link;
+  - the share cleanup spares the top-level blocks;
+  - scripts go before `<br>` chains are read, and `<font>` becomes `<span>`;
+  - empty blocks are removed and single-cell tables unwrapped;
+  - data tables are judged once per table, with rowspan, colspan, summary and caption;
+  - `<noscript>` images replace their placeholder, and an image with only a srcset gets a `src`.
+- **Running out of work** threw away an earlier attempt's article; now it counts. `extract` takes a
+  `work_limit`: the spec holds the large page to 5 million units and each fixture to 30,000.
+  `Budget` yields the fiber every 250,000 units.
+- **Robots.** An unreachable robots.txt (5xx, 429, another status, a network error) now raises
+  `SafeHTTP::Error` instead of returning false, so 2.2 can retry instead of marking the entry
+  blocked. robots.txt is read up to 512 KB (RFC 9309 2.5); a larger one disallows everything and is
+  cached. Also fixed: matching was O(pieces × offset) (`String#index`), a lone CR now ends a line,
+  and unreserved percent-escapes are decoded and hex digits compared in any case.
+- **Paywall.** JSON-LD that doesn't parse (trailing comma, CDATA, comments) is searched for the
+  declaration, and `"https://schema.org/False"`, `{"@value": false}` and `[false]` count.
+- **Encoding.** `SafeHTTP::Result#text` reads the 17 WHATWG labels of windows-1252 (`iso-8859-1`,
+  `latin1`, `us-ascii`, …) as windows-1252, as browsers do; since Phase 1.2, € and „“ had become C1
+  control characters. The `latin1` fixture now has them.
+- **Smaller:** `absolutize` and `<base>` resolve through `Sanitizer.url`; the licence header is the
+  verbatim Apache notice; a fixture name that is also a real blog's was renamed; the spike file is
+  deleted (`git show 7d93e5c:docs/spike/own_extractor.cr`).
+
+Measured (release build on macOS arm64, a scratch bench outside the repository, after the review):
+- **Fixtures**, 100 runs each: **median 0.24 ms, worst 1.8 ms** (over all 800 runs; the slowest
+  case, `news`, has a median of 0.37 ms).
+- **The spike's private pages** (`../hedgerow-private/spike`, read-only, its `score.cr` not run), by
+  score.cr's recall against the same references: all 29 keep their verdict. The 26 full pages are
+  still full, three with higher recall (0.96–0.98 to 1.00); the partial page (0.71) and the two
+  paywalled pages are unchanged, and so are the `<pre>` counts. Image counts changed on six pages.
+  Four now match Readability.js where the spike kept more (x02-1 and x02-2: 0; x03-1 and x03-2: 8).
+  p03-1 and p11-1 lose the author avatars of a byline `<dl>` (3 to 1, 8 to 7): with the 2-point
+  paragraph score their `<section>` beats its `<article>` by 0.7, and Readability.js keeps the
+  `<article>` only because it finds "text" in its `sm:text-lg` class, a utility token deviation 1
+  ignores. Median 2.4 ms, worst 13.3 ms, at most 587,392 units of work. The deepest DOM is 25
+  elements (median 16); no page has an `<option>`.
+- **The generated large page** (1.16 MB: a 500-link nav, 300 paragraphs, 50 highlighted `<pre>`,
+  about 40,000 elements; in the spec): 94 ms, 3,978,109 units.
+- **Hostile pages**: the slowest is 5 MB of `<br>` with 128 attributes each, the most the parse lets
+  through: 451 ms, and the work limit stops a later attempt. 1.7 million `<a>` and 5 MB of
+  `<div></div>` at depth 250 (423 ms and 434 ms before) are now refused by the node limit in 36 ms
+  and 109 ms. 100,000 nested `<div>` (1.1 MB) are refused by the parse in 2 ms (lexbor alone takes
+  9.1 s), 100,000 attributes on one tag in 0.2 ms, and a `<select>` with 600,000 options before
+  parsing (2,000 options parse in 12 ms). 150,000 escaped options in `<noscript>`: 11 ms. A 1 MB
+  `data-src` that looks like a srcset: 13 ms.
+- **`WORK_LIMIT` = 10,000,000 units**: one per node visited, per byte of text built and per byte of
+  each parse after the first (the first parse is bounded by its own limits). That is 17× the
+  heaviest spike page and 2.5× the generated page. Running it out takes at most 0.45 s of CPU; the
+  extraction yields to other fibers every 250,000 units on the way.
+
+Proof runs, each change turned off once with the spec run and the file restored afterwards (all on
+the final code before the review):
+- deviation 1 (utility tokens) off: `utility-css` misses one of its expected sentences;
+- deviation 2 (`<pre>` and data tables) off: `link-heavy-code` loses its `<pre>` and a line of its code;
+- `replace_brs` off: `br-paragraphs` keeps a line from `absent.txt`, and its lines are not in `<p>`;
+- `<base href>` off: `base-href` resolves the image against the page URL;
+- the iconv patch off: `latin1` loses a space ("oder gelegt"), and the three iconv specs fail;
+- the depth check of `Lexbor::Parser.bounded` off: two of its examples fail; the `<option>` count
+  off: one fails.
+After the review, the new examples ran once against the code from before it (with only the
+`work_limit` argument added so they compile): the 32 above fail there.
+
+Bugs found on the way:
+- **The spike hung on a page whose paragraphs sit in `<body>`.** `<body>` scored highest, and the
+  spike moved it into the container it then appended to `<body>`: a cycle, and `append_child` never
+  returned. As in Readability.js, `<body>` (or `<html>`) as top candidate now means no candidate.
+- **Decoding with `invalid: :skip` lost a character about every kilobyte** (Crystal's
+  `Crystal::Iconv#handle_invalid` skips a byte on `E2BIG`). `SafeHTTP::Result#text` decodes every
+  page and feed that isn't UTF-8 that way, so this has been there since Phase 1.2. Patch
+  `src/ext/crystal_iconv_skip_invalid.cr`, draft `docs/upstream/crystal-iconv-skip-e2big.md`.
+- **lexbor's parse is quadratic** in nesting depth (each block start tag walks the stack of open
+  elements), in the options of one `<select>` (each insertion runs the selectedness algorithm over
+  all of them) and in the attributes of one tag (each is compared with the earlier ones): minutes
+  for 5 MB. Patch `src/ext/lexbor_bounded_parse.cr`: `Lexbor::Parser.bounded` refuses more than
+  2,000 `<option>` before parsing, parses in 1 KB chunks and stops beyond 256 open elements, and
+  refuses more than 128 attributes on a tag or 300,000 nodes. It reads struct offsets of lexbor
+  3.0.0, checks them against each other at runtime, and puts the tree's token callback back after
+  the parse. Draft `docs/upstream/lexbor-quadratic-parse.md`.
+- **Crystal's `URI.parse` raises `OverflowError` on a port of ten digits or more**, not `URI::Error`
+  (above).
+- **Smaller ones in the spike:** lexbor's `Scope` climbs every ancestor when it is created, so each
+  `scope.any?` cost O(depth) (now one iterative walk, which counts the work); the lazy-image regexes
+  backtracked on a long attribute (now the same checks on whitespace tokens); a string with invalid
+  UTF-8 made `Regex` raise (`extract` scrubs it first).
+
+For 2.2:
+- `Extraction::Readability.extract(html, url) : Article?` (`title`, `html`, `text_length`). Pass
+  `SafeHTTP::Result#text` and the final URL, `result.url.to_s`, here and to `Sanitizer.clean`.
+  **nil means failed**: more than 5 MB, nesting beyond 256 elements, more than 2,000 `<option>`, a
+  tag with more than 128 attributes, more than 300,000 nodes, more work than `WORK_LIMIT` before any
+  attempt found an article, a parse error, or under 200 characters of text. `Article#html` isn't
+  sanitized yet: store `Fetching::Sanitizer.clean(article.html, url)`, which can raise `Refused`
+  (count that as failed). `text_length` is measured before sanitizing. `extract` reads no headers:
+  the pipeline checks the Content-Type and the status (401, 402, 403 paywalled; 5xx retry; 404
+  failed).
+- `Extraction::Paywall.declared?(html)` reads JSON-LD only (anywhere in it, `@graph` and `hasPart`
+  too, and JSON-LD that doesn't parse). A page the bounded parse refuses gives false, and `extract`
+  gives nil for it too; `extract` itself knows nothing about paywalls, so the pipeline calls both.
+- `Extraction::Robots.allowed?(url, deadline)`: true or false is a real answer (2xx rules, 4xx allow
+  all, over 512 KB disallow all), cached for 24 h under `robots:<scheme>://<host>:<port>`. It
+  **raises `Fetching::SafeHTTP::Error`** when robots.txt is unreachable (5xx, 429, another status, a
+  network error, too many redirects) and caches nothing then: treat it like a failed fetch (retry),
+  not as `blocked`. `SafeHTTP.get` follows redirects itself, so robots is checked for the entry URL
+  only; decide whether to check the host of `result.url` after the fetch too. The cache is Marten's
+  memory store, which never evicts: one entry per article host.
+- An extraction runs on the calling fiber but yields every 250,000 units: a hostile page takes up to
+  about 0.45 s of CPU, a real one up to 13 ms (both release). That matters for the inline worker and
+  the lazy frame.
+- **Feed discovery (`Fetching::Discovery`, Stage 1) parses the page it fetched with `Lexbor.new`**:
+  a page with 100,000 nested `<div>` holds that request for about 9 s, one with hundreds of thousands
+  of `<option>` or of attributes on one tag for minutes. Not changed here (not on this checklist);
+  `Lexbor::Parser.bounded` is a one-line switch. `Fetching::Sanitizer` is not affected: libxml2's
+  first pass stops at its own depth limit and drops `<select>` (40,000 nested `<div>`: 2 ms, 20,000
+  options: 25 ms, release).
+
+Open questions for the owner:
+- No ADR was edited by this phase. ADR-0012 differs from the last commit in the working tree (lines
+  18–19 and 46–48), but that change is older than the phase (the first record said "no ADR was
+  edited" without mentioning it). If it is yours, it may want a dated "Corrected" line as ADR-0009
+  and ADR-0019 have.
+- Microdata (`itemprop="isAccessibleForFree"`) is not read; only JSON-LD.
+- ADR-0012's known gaps could name the limits above.
+- A robots.txt behind more than 5 redirects raises, as an unreachable one does; RFC 9309 would allow
+  reading it as "unavailable" (allow all).
+- The number of robots rules isn't capped. A hostile 512 KB robots.txt (37,449 rules `/*z`) against
+  an entry URL at its 2,048-character limit takes up to 98 ms per `allowed?` call, and 568 ms when
+  every character is non-ASCII (release, no yield). A cap (beyond N rules, disallow all, as for the
+  size) or a `Fiber.yield` every 1,000 rules is one line each.
+
+- [x] `src/apps/extraction/readability.cr` from `docs/spike/own_extractor.cr`, with the Apache-2.0
       notice; `THIRD_PARTY_NOTICES.md` updated
-- [ ] `Extraction::Paywall`
-- [ ] `Extraction::Robots` (fetch through `SafeHTTP`, cache in `Marten.cache` for 24 h)
-- [ ] Fixtures (synthetic or freely licensed only)
+- [x] Close two gaps of the spike, as Readability.js does: `<br><br>` chains become `<p>`
+      (`_replaceBrs`), and relative URLs resolve against `<base href>` when the page has one
+- [x] `Extraction::Paywall`
+- [x] `Extraction::Robots` (fetch through `SafeHTTP`, cache in `Marten.cache` for 24 h)
+- [x] Fixtures (synthetic or freely licensed only)
 
 > **Prompt:** Implement Phase 2.1 of docs/PLAN.md. Read AGENTS.md, ADR-0010 and 0012,
 > docs/spike-readability.md and docs/spike/own_extractor.cr first. Start from the spike file, keep
-> its two deviations, and write the fixtures before changing the algorithm. Never add real
+> its two deviations, add `<br><br>` to `<p>` and `<base href>`, and write the fixtures before changing the algorithm. Never add real
 > articles to the repository. No pipeline or UI yet. Done when `bin/test-all` passes; tick boxes,
 > write the gate record, report blockers. Do not commit.
 

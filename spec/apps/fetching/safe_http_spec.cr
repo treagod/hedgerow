@@ -440,6 +440,15 @@ describe Fetching::SafeHTTP do
       end
     end
 
+    it "reads the labels browsers treat as windows-1252 as windows-1252" do
+      body = Bytes[0x93, 0x80, 0x20, 0x31, 0x32, 0x94, 0x20, 0xFC] # “€ 12” ü
+      {"iso-8859-1", "ISO-8859-1", "latin1", "us-ascii", "windows-1252"}.each do |charset|
+        result = Fetching::SafeHTTP::Result.new(200, HTTP::Headers{"Content-Type" => "text/plain; charset=#{charset}"},
+          body, URI.parse("https://feeds.example/"), [] of Fetching::SafeHTTP::Redirect)
+        result.text.should eq("“€ 12” ü"), charset
+      end
+    end
+
     it "replaces invalid bytes and survives an unknown charset" do
       with_fixtures do |server|
         type = URI::Params.encode({"content_type" => "text/plain; charset=x-nonsense"})

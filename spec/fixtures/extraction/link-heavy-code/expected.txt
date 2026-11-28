@@ -1,0 +1,6 @@
+Tidewater is a small library for reading the tide tables that harbour offices publish every spring.
+table = Tidewater::Table.parse(File.read("harbour-2026.txt"))
+table.waters.select(&.high?).each { |water| puts water.time }
+Fields of a Water record
+metres above chart datum
+The library has no dependencies beyond the standard library and is released under the MIT licence.

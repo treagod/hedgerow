@@ -214,6 +214,15 @@ describe Fetching::Sanitizer do
     end
   end
 
+  describe ".url" do
+    it "drops a URL whose port does not fit in Int32, and the article around it stays" do
+      base = URI.parse("https://example.test/")
+      Fetching::Sanitizer.url("http://example.test:99999999999/x", base, {"http", "https"}).should be_nil
+      html = Fetching::Sanitizer.clean(%(<p>A <a href="http://example.test:99999999999/">link</a> here.</p>), base.to_s)
+      html.should eq "<p>A link here.</p>" # the link without a usable href is unwrapped
+    end
+  end
+
   describe ".summary" do
     it "is plain text without tags, scripts or entities" do
       Sanitizer.summary(%(<p>Hello &amp; <b>world</b></p><script>alert(1)</script><style>p{}</style><p>Next&nbsp;one</p>))

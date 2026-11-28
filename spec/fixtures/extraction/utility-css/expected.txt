@@ -1,0 +1,9 @@
+Most feed readers parse a feed into a full document tree before they look at a single entry.
+def each_entry(io : IO, &)
+yield reader.expand if reader.name == "entry"
+Memory use stays flat no matter how long the feed is.
+The same code reads RSS and Atom, because both are only a stream of XML events.
+while reader.read && reader.depth > depth
+This reader skips comments and processing instructions; a real feed parser also has to handle entities, CDATA sections and the odd byte order mark.
+def parse_date(value : String) : Time?
+The complete version, with tests for the twelve date formats I have met so far, is in the repository linked at the top of this page.

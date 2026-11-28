@@ -29,6 +29,8 @@ happened.
 | Reviewers, Phase 1.5 | Codex: `gpt-6.2-sol` effort high (session `01a21448-35cb-7561`) and `gpt-6.2-astra` effort high (session `01a21448-35cb-7410`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.5.md` |
 | Implementation agent, Phase 1.6 | Claude Code, `claude-opus-5-5`, session `279a5556` (started with `--effort xhigh` and `--add-dir ../meridian`) | No subagents; ran the gate, started both reviews and applied the fixes |
 | Reviewers, Phase 1.6 | Codex: `gpt-6.2-sol` effort high (session `01a21811-a248`) and `gpt-6.2-astra` effort high (session `01a21811-a247`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.6.md` |
+| Implementation agent, Phase 2.1 | Claude Code, `claude-opus-5-5`, session `7bce45f8` (effort `xhigh`, set with `/effort`) | Built the phase, ran the gate, started both reviews as subagents and applied the fixes |
+| Reviewers, Phase 2.1 | Claude Code subagents, `claude-opus-5-5`, type `Plan` (no Edit/Write tools), started fresh by the implementation agent: `a3b0fdad` (Sol's prompt: gate, security) and `ad7f60d7` (Astra's prompt: port, lexbor, 2.2 fit) | First phase without a Codex reviewer, by the owner's choice; reports in `tmp/reviews/opus-*-2.1.md` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -46,6 +48,7 @@ happened.
 | Phase 1.4 App shell and opening articles | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 10:20–11:25; walk-through 11:36–13:22 with a usage-limit pause; reviews 13:36–13:44 (Sol) and 13:36–13:46 (Astra); fixes 13:46–15:37 CET, 2026-11-25 | build 260,125; walk-through 111,017; Sol 16,713; Astra 16,718; fixes 217,737 | build 2 (prompt, "go on"); walk-through 3 (plus one resent duplicate); fixes 5 (review message, a request for more context on the questions, the answers plus a dialog request, two dialog-shape answers, a status prompt) | Gate passed as delivered; Sol 11 (0 high), Astra 11 (2 high); all 22 answered: most fixed, 4 rejected with reasons, 5 decided by the owner |
 | Phase 1.5 Reading actions, feed management, page matrix | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 15:54–19:45 with a usage-limit pause; walk-through 19:58–20:56; reviews 20:56–21:04 (Sol) and 20:56–21:06 (Astra); fixes 21:06–23:35 CET with a usage-limit pause, 2026-11-25 | build 217,924; walk-through 113,748; Sol 17,125; Astra 19,372; fixes 233,258 | build 2 (prompt, one round of two answers); walk-through 6; fixes 3 | Reviewed tree failed its gate after the owner's UI change; Sol 12, Astra 11 (six shared); 22 fixed, 1 rejected; the owner's populated dev database found a SQLite migration bug |
 | Phase 1.6 Deploy and documentation | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 13:17–14:21; reviews 14:35–14:41 (Sol) and 14:35–14:42 (Astra); fixes 14:42–15:45 CET, 2026-11-26 | build 185,119; Sol 13,400; Astra 9,982; fixes 226,003 | build 2 (prompt, one round of two answers); fixes 3 (review message, "Go ahead", "continue") | Gate passed as delivered; Sol 12, Astra 14; all fixed except one rejected outright (the rename note) and four rejected parts; Opus deleted 19 anonymous Podman volumes of other projects (unrecoverable) |
+| Phase 2.1 Extraction engine | Claude Code `claude-opus-5-5` (build, fixes), two `claude-opus-5-5` `Plan` subagents (reviews, prompts written for Sol and Astra) | build 19:57–21:32; reviews 22:12–22:32 (Sol prompt) and 22:12–22:29 (Astra prompt); fixes 22:31 CET to 08:53 CET on 2026-11-28, with a usage-limit pause (22:40–00:06) and the owner away until 08:06 | build 296,105; gate and review start 6,761; Sol-prompt reviewer 116,772; Astra-prompt reviewer 92,171; fixes 302,354 | build 2 (prompt, one round of three answers); fixes 3 (review message, "stop caffeinate afterwards", one round of four answers) | Gate passed as delivered; Sol prompt 2 high, 7 medium, 9 low; Astra prompt 2 high, 7 medium, 8 low; all fixed except two rejected and three deferred to 2.2 |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -789,3 +792,99 @@ by name or ID; never prune; never mount an existing volume into `run --rm`.
   were about backups and restore, the part a self-hoster relies on once.
 - **Proving each check by putting the bug back** made the fix report the most checkable one so
   far.
+
+## Phase 2.1: Extraction engine (Claude Opus 5.5, reviews by two Opus 5.5 subagents)
+
+**Timeline** *(verified: Claude Code transcript `7bce45f8` and its subagent transcripts
+`a3b0fdad` and `ad7f60d7`)*:
+- Build: prompt 19:57 CET on 2026-11-27, effort `xhigh`. One round of three owner answers at
+  20:19:
+  - "passes the sanitizer unchanged" means sanitizing keeps the output;
+  - robots.txt failures are not cached, only real answers;
+  - Opus may run the extractor read-only over the spike's private pages.
+- Report at 21:32: gate passed, timings measured, three upstream drafts.
+- No owner walk-through (no UI in this phase).
+- The owner had asked for the reviews to be done by Opus subagents instead of Codex. Opus ran
+  the gate first (one flaky Playwright test on the first run, `reading.spec.ts:372`, the known
+  Turbo abort; the rerun passed), then started two fresh `Plan` subagents at 22:12 with the two
+  prompt files unchanged plus one read-only line. They finished at 22:32 (Sol's prompt) and 22:29
+  (Astra's prompt). Opus saved both reports verbatim before acting on them.
+- Fixes: 22:31 CET. A usage limit stopped the session at 22:40; it resumed at 00:06 and asked
+  four questions at 00:17, which the owner answered at 08:06. Report at 08:53 CET on 2026-11-28.
+- A separate session on the same morning of 2026-11-27 (`543e9706`) made the `update_columns`
+  change on the branch `use-update-columns` (`f4ebcfe`, pushed). Phase 2.1 was built on top of
+  that branch, not on `main`.
+
+**Tokens** *(verified: summed by assistant message ID)*: build 296,105 output tokens; gate and
+review start 6,761; fixes 302,354 (main session 605,220 in 369 responses). Reviewer with Sol's
+prompt 116,772 in 61 responses, with Astra's prompt 92,171 in 52. Codex was not used.
+
+**Reviews** *(verified: `tmp/reviews/opus-sol-2.1.md`, `tmp/reviews/opus-astra-2.1.md`)*:
+- **Sol's prompt** (gate, security, licence): 2 high, 7 medium, 9 low; verdict "not done".
+  - High: `<noscript>` content parsed again without the parse limits; lexbor quadratic in the
+    attributes of one tag.
+  - Medium: robots.txt without a size cap and with O(pieces × offset) matching; the paywall check
+    failing open; a port beyond Int32 raising; the sanitizer gate assertion weaker than written;
+    no memory bound; the gate record claiming no ADR was edited; robots not checked for redirect
+    targets.
+- **Astra's prompt** (port fidelity, lexbor, Phase 2.2): 2 high, 7 medium, 8 low, plus sections
+  on performance, 2.2 readiness, what is fine and the spike file.
+  - High: `<div>` paragraphs deleted by conditional cleaning; robots returning the same `false`
+    for "disallowed" and "unreachable".
+  - Medium and low: mostly places where the port differs from Readability.js 0.6.0 (form and
+    fieldset, title headings, scoring one point low, ancestor depth, `href="#"`, preparation
+    order), a memoization, work lost when the limit runs out, Windows-1252 decoding, srcset-only
+    images.
+- **Overlap**: the srcset-only images and the ISO-8859-1 versus Windows-1252 decoding.
+- Both reviewers ran commands (release-build probes, timings) and gave measured numbers, not
+  only readings.
+
+**Fixes** *(verified: Opus's per-finding table against both review files)*:
+- All 35 findings are answered.
+- Rejected with reasons:
+  - "a page that cannot be parsed counts as paywalled": `extract` refuses the same pages, so no
+    text comes from them;
+  - `base-href/absent.txt` with one line: that case tests URL resolution exactly.
+- Deferred to 2.2 and written into the gate record: `extract` refusing a declared paywall page
+  (the pipeline calls both), robots for redirect targets, and the 2.2 readiness notes.
+- By the owner's decisions: robots raises `SafeHTTP::Error` when unreachable; the 17 WHATWG
+  labels of windows-1252 are decoded as windows-1252 (Phase 1.2 code); the spike file is
+  deleted.
+- Everything else is fixed, including a third `src/ext/` patch (`URI.parse` port overflow) with
+  an upstream draft. Opus ran the new specs once against the code from before the review: 32
+  examples fail there. The ones that pass there guard new code only.
+- Open for the owner: a cap on the number of robots.txt rules (a hostile 512 KB file costs up to
+  0.57 s per check), microdata paywall markup, the limits in ADR-0012's known gaps, robots
+  behind too many redirects, and switching feed discovery to the bounded parse.
+- ADR-0012 differs from the last commit in lines 18–19 and 46–48. No agent session wrote it
+  (file time 15:23 CET on 2026-11-27, before the phase; no matching tool call in the Claude or
+  Codex transcripts of that day); it is probably the owner's edit.
+
+**Bugs found outside the phase's code**:
+- Crystal's `String.new(…, invalid: :skip)` dropped a character about every kilobyte. Every
+  non-UTF-8 page and feed had been affected since Phase 1.2. Found by the build, through the
+  `latin1` fixture.
+- lexbor's parse is quadratic in nesting depth, `<option>` count and attributes per tag.
+- Feed discovery (Stage 1) still parses with the unbounded parser.
+
+**Gate as reported by Opus**:
+- 531 + 531 examples, Playwright 651 passed, 86 skipped, 11 min 57 s.
+- *(verified: PLAN gate record)*
+
+**Gate on the final tree** *(verified: coordinator run, 2026-11-28)*:
+- `bin/test-all` passed: 531 + 531 examples (SQLite 2 min 28 s, PostgreSQL 2 min 23 s);
+  Playwright 539 + 112 passed, 86 skipped.
+- The Podman volume list was identical before and after the run.
+- Privacy scan of the uncommitted files: no personal paths, addresses or private page content;
+  the spike pages appear only by the IDs `docs/spike-readability.md` already lists.
+
+*(assessment)*
+- **Opus reviewers worked well for this phase.** They found 35 findings, more than any Codex
+  pair in Stage 1, and both backed theirs with measurements. Most were real: the fixes table
+  rejects two. Shared blind spots between builder and reviewer did not show; Astra's prompt in
+  particular found fidelity gaps to Readability.js that the builder had not looked for. One
+  phase is not enough to say whether an Opus reviewer misses what a different model would find.
+- **The cost moved to tokens.** The two reviews took 208,943 output tokens, against 23,382 for
+  the Codex pair in Phase 1.6.
+- **The most valuable finds were outside the plan**: the Crystal decoding bug in Stage 1 code,
+  and lexbor's quadratic parse, which also affects feed discovery today.

@@ -7,7 +7,7 @@ appear here only as "personal feed pNN".
 ## Verdict
 
 **GO** for full-text extraction with our own port of Mozilla Readability's algorithm on
-`kostya/lexbor` ("own" below; the code is in [`spike/own_extractor.cr`](spike/own_extractor.cr)).
+`kostya/lexbor` ("own" below; the code is `git show 7d93e5c:docs/spike/own_extractor.cr`).
 On 29 fetched articles it returned the full text of every article that was not paywalled, kept
 every image and code block the reference kept, and did better than Mozilla's own implementation
 on two articles. Median 18 ms per article.

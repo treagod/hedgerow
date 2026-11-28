@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reading tide tables with tidewater</title>
+</head>
+<body>
+<div id="top-bar"><a href="/">Harbour Code</a> <a href="/docs/">Docs</a> <a href="/blog/">Blog</a></div>
+<div class="layout">
+  <div class="entry-content">
+    <h1>Reading tide tables with tidewater</h1>
+    <p>Tidewater is a small library for reading the tide tables that harbour offices publish every spring. It turns their fixed-width text files into a list of high and low waters, each with a time and a height in metres.</p>
+    <p>The format has not changed much in fifty years. Each line holds a date, up to four times and the matching heights, and a comment column that some offices use for notes about spring tides or storm warnings.</p>
+    <p>Parsing a whole year takes a few milliseconds, so the library does not bother with caching. It reads the file, checks every line against the expected widths and stops at the first line it cannot place.</p>
+    <h2>Reference</h2>
+    <div class="api">
+      <p>The entry point is <a href="/docs/table.html">Table.parse</a>, which returns a <a href="/docs/table.html">Table</a> of <a href="/docs/water.html">Water</a> records and raises <a href="/docs/errors.html#bad-line">BadLine</a> or <a href="/docs/errors.html#bad-height">BadHeight</a>.</p>
+      <p>Related types: <a href="/docs/station.html">Station</a> · <a href="/docs/datum.html">Datum</a> · <a href="/docs/units.html">Units</a> · <a href="/docs/clock.html">Clock</a> · <a href="/docs/range.html">TidalRange</a> · <a href="/docs/export.html">CSVExport</a></p>
+      <pre><code class="language-crystal">table = Tidewater::Table.parse(File.read("harbour-2026.txt"))
+table.waters.select(&amp;.high?).each { |water| puts water.time }</code></pre>
+      <table>
+        <caption>Fields of a Water record</caption>
+        <thead>
+          <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><a href="/docs/water.html#time">time</a></td><td>Time</td><td>local harbour time</td></tr>
+          <tr><td><a href="/docs/water.html#height">height</a></td><td>Float64</td><td>metres above chart datum</td></tr>
+          <tr><td><a href="/docs/water.html#kind">kind</a></td><td>Symbol</td><td>high or low</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The library has no dependencies beyond the standard library and is released under the MIT licence. Bug reports with a sample line from the offending table are the most useful kind.</p>
+  </div>
+  <div class="sidebar">
+    <h3>Recent posts</h3>
+    <ul>
+      <li><a href="/blog/moon.html">Why the moon is late every day</a></li>
+      <li><a href="/blog/datum.html">What chart datum means</a></li>
+    </ul>
+  </div>
+</div>
+<div id="footer">Harbour Code is a hobby project. No tide predictions are guaranteed.</div>
+</body>
+</html>
