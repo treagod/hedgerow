@@ -80,6 +80,32 @@ describe "Feed and folder pages" do
     subscription.reload.folder_id.should be_nil
   end
 
+  it "saves the Full text setting (ADR-0012), re-checks the feed's entries, and refuses other values" do
+    user, browser = signed_in
+    feed = SpecFeeds.feed(title: "Feed title")
+    subscription = SpecFeeds.subscribe(user, feed)
+    long = SpecFeeds.entry(feed, "long", url: "https://example.test/long", content_html: "<p>#{"x" * 1200}</p>")
+    page = browser.get("/feeds/#{subscription.pk}/edit").content
+    page.should contain %(<option value="auto" selected>When the feed sends only a summary</option>)
+    page.should contain %(<option value="never">Never</option>)
+
+    browser.post("/feeds/#{subscription.pk}/edit", {"title" => "", "folder_id" => "", "full_text" => "always"}).status.should eq 302
+    subscription.reload.full_text.should eq "always"
+    long.reload.extraction_status.should eq "pending"
+    browser.get("/feeds/#{subscription.pk}/edit").content.should contain %(<option value="always" selected>Always</option>)
+
+    browser.post("/feeds/#{subscription.pk}/edit", {"title" => "", "folder_id" => ""}).status.should eq 302 # no field: unchanged
+    subscription.reload.full_text.should eq "always"
+
+    response = browser.post("/feeds/#{subscription.pk}/edit", {"title" => "", "folder_id" => "", "full_text" => "sometimes"})
+    response.status.should eq 422
+    response.content.should contain "Choose one of the options."
+    subscription.reload.full_text.should eq "always"
+
+    browser.post("/feeds/#{subscription.pk}/edit", {"title" => "", "folder_id" => "", "full_text" => "never"}).status.should eq 302
+    long.reload.extraction_status.should eq "none"
+  end
+
   it "refreshes a feed, and tries a gone one again" do
     user, browser = signed_in
     later = Time.utc + 1.hour

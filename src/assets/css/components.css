@@ -41,10 +41,6 @@
   .reader-title { font-family: var(--font-display); font-size: var(--text-3xl); line-height: 1.11; letter-spacing: -.045em; font-weight: 700; margin: var(--space-3) 0 var(--space-4); text-wrap: balance; }
   .reader-byline { color: var(--color-text-muted); font-size: var(--text-sm); margin-bottom: var(--space-8); }
   .reader-hero { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-lg); object-fit: cover; background: var(--color-surface-subtle); margin-bottom: var(--space-8); }
-  .reader-copy { font-family: var(--font-reading); font-size: clamp(1.08rem, 1.2vw, 1.22rem); line-height: 1.76; letter-spacing: -.005em; }
-  .reader-copy p { margin: 0 0 1.45em; }
-  .reader-copy h2 { font-family: var(--font-ui); font-size: 1.5rem; line-height: 1.25; letter-spacing: -.025em; margin-top: 2em; }
-  .reader-copy a { text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--color-accent); }
   .reader-progress { height: 3px; background: var(--color-border); border-radius: 999px; overflow: hidden; }
   .reader-progress > span { display: block; height: 100%; width: var(--progress, 0%); background: var(--color-accent); }
 
@@ -85,7 +81,7 @@
   .app-notice p:last-child { margin-bottom: 0; }
   .app-notice-error { border-color: var(--color-danger); background: var(--color-surface); color: var(--color-danger); }
   .app-notice code { overflow-wrap: anywhere; }
-  .app-copy-field { margin-top: var(--space-2); font-family: ui-monospace, monospace; font-size: var(--text-sm); }
+  .app-copy-field { margin-top: var(--space-2); font-family: var(--font-mono); font-size: var(--text-sm); }
   /* A choice between discovered feeds, and the fetch state of a feed. */
   .app-choices { display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0; }
   .app-choices legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
@@ -279,6 +275,13 @@
   .reader-source a { color: inherit; text-decoration: none; }
   .reader-source a:hover { text-decoration: underline; }
   .app-reader-note { color: var(--color-text-muted); font-size: var(--text-sm); }
+  /* ADR-0012's reader states: the label and the link to the original, above the text. */
+  .app-reader-state { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: baseline; margin: 0 0 var(--space-6); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--text-sm); }
+  .app-reader-state-label { font-weight: 600; color: var(--color-text); }
+  .app-reader-state a { color: var(--color-accent); }
+  .app-full-text { display: block; }
+  .app-full-text-load { margin: var(--space-6) 0 0; }
+  .app-full-text-load[aria-busy="true"] button { cursor: progress; }
   .app-reader-empty { display: grid; place-items: center; min-height: 60vh; padding: var(--space-8); color: var(--color-text-muted); text-align: center; }
 
   @media (max-width: 767px) {
@@ -287,6 +290,5 @@
     .article-preview-summary { -webkit-line-clamp: 2; }
     .article-preview-title { font-size: 1rem; }
     .reader-title { font-size: 2.15rem; }
-    .reader-copy { font-size: 1.12rem; }
   }
 }

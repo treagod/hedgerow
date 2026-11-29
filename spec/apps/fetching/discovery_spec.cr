@@ -1,5 +1,6 @@
 require "../../spec_helper"
 require "../../support/fixture_server"
+require "http/server"
 
 private alias Discovery = Fetching::Discovery
 
@@ -97,6 +98,29 @@ describe Fetching::Discovery do
       expect_error("not_found") { Discovery.find("http://www.nothing.test/") }
       lookups.should_not contain("www.www.nothing.test")
     end
+  end
+
+  it "parses the page within lexbor's bounds: a hostile page answers at once, and the well-known paths still count" do
+    feed = File.read("spec/fixtures/feeds/rss2.xml")
+    # 100,000 nested <div> (1.1 MB) take lexbor alone about 9 s (src/ext/lexbor_bounded_parse.cr).
+    hostile = %(<html><head></head><body>#{"<div>" * 100_000}<link rel="alternate" type="application/rss+xml" href="/linked.xml"></body></html>)
+    server = HTTP::Server.new do |context|
+      case context.request.path
+      when "/"                       then context.response.content_type = "text/html"; context.response.print hostile
+      when "/feed", "/linked.xml"   then context.response.content_type = "application/rss+xml"; context.response.print feed
+      else                                context.response.status_code = 404
+      end
+    end
+    port = server.bind_tcp("127.0.0.1", 0).port
+    spawn { server.listen }
+    Fiber.yield
+    Fetching::SafeHTTP.allow_loopback_for_specs!(port)
+    started = Time.instant
+    found = Discovery.find("http://127.0.0.1:#{port}/")
+    (Time.instant - started).should be < 1.second
+    found.map(&.url).should eq ["http://127.0.0.1:#{port}/feed"] # the link was never read
+  ensure
+    server.try &.close
   end
 
   it "stops at the default 10 s deadline with \"No feed found in time\"" do

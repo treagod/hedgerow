@@ -8,8 +8,9 @@ module Feeds
     NEW_READ   = 40 # … and the next 40 read (ADR-0025)
 
     # One entry of the document, sanitized and ready to write.
+    # *text_length* is the content's plain text, for ADR-0012's `auto` rule.
     record Row, guid : String, url : String?, title : String, author : String?, content_html : String?,
-      summary_text : String, image_url : String?, content_hash : String, published_at : Time
+      summary_text : String, image_url : String?, content_hash : String, published_at : Time, text_length : Int32
 
     # The claim of the worker that fetched this document expired and another worker took the feed
     # (ADR-0007): nothing is written.
@@ -44,12 +45,17 @@ module Feeds
         published = first_sight if published.nil? || published > first_sight
         Row.new(guid: entry.guid, url: fit(entry.url), title: entry.title[0, 1000], author: entry.author.try(&.[0, 255]),
           content_html: content, summary_text: Fetching::Sanitizer.summary(entry.summary.presence || html || ""),
-          image_url: fit(entry.image_url), content_hash: hash, published_at: published)
+          image_url: fit(entry.image_url), content_hash: hash, published_at: published,
+          text_length: Fetching::Sanitizer.text(content || "").size)
       end
     end
 
     # Writes *rows* and the feed's metadata in one transaction (it joins the caller's, if any).
-    def self.write(feed : Feed, parsed : Fetching::FeedParser::Feed, rows : Array(Row), now : Time, lease : Time? = nil) : Nil
+    # *joining* is the `full_text` of a subscription the caller adds after this write. An entry the
+    # subscriptions want extracted (ADR-0012) is `pending`: a new one at once, a changed one at most
+    # once per 24 h, with its stored text kept until a new one replaces it (ADR-0007).
+    def self.write(feed : Feed, parsed : Fetching::FeedParser::Feed, rows : Array(Row), now : Time, lease : Time? = nil,
+                   joining : String? = nil) : Nil
       title = parsed.title.strip.presence.try(&.[0, 255]) || feed.title!
       first_parse = feed.last_parsed_at.nil?
       Feed.transaction do
@@ -57,15 +63,25 @@ module Feeds
         # one that commits later copies them (ADR-0006).
         raise LeaseLost.new unless Queries.lock_feed(feed.pk!.as(Int64), lease)
         existing = feed.entries.filter(guid__in: rows.map(&.guid)).pluck(:guid, :id).to_h { |r| {r[0].as(String), r[1].as(Int64)} }
+        modes = Subscription.filter(feed: feed).pluck(:full_text).map(&.[0].as(String))
+        modes << joining if joining
         fresh = [] of Entry
         rows.each do |row|
           values = {url: row.url, title: row.title, author: row.author, content_html: row.content_html,
                     summary_text: row.summary_text, image_url: row.image_url, content_hash: row.content_hash}
+          wanted = Extraction::Pipeline.wanted?(row.url, row.text_length, modes)
           if id = existing[row.guid]?
             # published_at is never changed, so the copies in user_entries stay valid (ADR-0006).
             Entry.filter(pk: id).update(**values, updated_at: now)
+            # The claim (`extraction_locked_until`) stays: an extraction running now keeps it. An entry
+            # already pending keeps its attempts, so a feed that changes its items on every fetch
+            # cannot keep a failing page from ever reaching `failed` (Phase 2.2 review).
+            Entry.filter(pk: id).exclude(extraction_status: "pending")
+              .filter { q(extracted_at__isnull: true) | q(extracted_at__lte: now - 24.hours) }
+              .update(extraction_status: "pending", extraction_attempts: 0) if wanted
           else
-            fresh << Entry.new(**values, feed: feed, guid: row.guid, published_at: row.published_at, last_seen_at: now)
+            fresh << Entry.new(**values, feed: feed, guid: row.guid, published_at: row.published_at, last_seen_at: now,
+              extraction_status: wanted ? "pending" : "none", extraction_locked_until: Feed::EPOCH)
           end
         end
         # `prepare` fitted every value to its column, so one multi-row insert needs no validation.

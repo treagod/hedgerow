@@ -25,6 +25,7 @@ end
 
 Spec.before_each do
   Marten.cache.clear
+  Extraction::Robots.forget_cached_for_specs!
   Fetching::SafeHTTP.reset_loopback_for_specs!
   # No DNS in specs (ADR-0020): a spec that needs a name maps it itself.
   Fetching::SafeHTTP.resolver = ->(host : String) { [] of String }

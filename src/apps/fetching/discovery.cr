@@ -58,11 +58,21 @@ module Fetching
       steps = [] of Array(String)
       if page && page.status.in?(200..299)
         confirm(page).try { |found| return [found] }
-        html = Lexbor.new(page.text)
-        # What a page links to has no bound, so these steps try at most 5 candidates each. The
-        # well-known paths are a fixed list and are all tried, in order (owner's reading of ADR-0008).
-        steps << links(html, page.url).uniq.reject(&.in?(seen)).first(MAX_CANDIDATES)
-        steps << anchors(html, page.url).uniq.reject(&.in?(seen)).first(MAX_CANDIDATES)
+        # The bounded parse (src/ext/lexbor_bounded_parse.cr): lexbor alone is quadratic in nesting,
+        # options and attributes, and this runs inside a web request. A page it refuses still has the
+        # well-known paths.
+        html = begin
+          Lexbor::Parser.bounded(page.text)
+        rescue Lexbor::LibError
+          nil
+        end
+        if html
+          # What a page links to has no bound, so these steps try at most 5 candidates each. The
+          # well-known paths are a fixed list and are all tried, in order (owner's reading of ADR-0008).
+          steps << links(html, page.url).uniq.reject(&.in?(seen)).first(MAX_CANDIDATES)
+          steps << anchors(html, page.url).uniq.reject(&.in?(seen)).first(MAX_CANDIDATES)
+          html.free
+        end
       end
       steps << WELL_KNOWN.map { |path| URI.new(scheme: origin.scheme, host: origin.host, port: origin.port, path: path).to_s }
         .reject(&.in?(seen))

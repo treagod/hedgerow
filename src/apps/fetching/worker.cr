@@ -32,12 +32,13 @@ module Fetching
     def initialize(@concurrency : Int32 = Hedgerow.settings.fetch_concurrency, @deadline : Time::Span = DEADLINE)
     end
 
-    # Ticks every 10 s until `stop`.
+    # Ticks every 10 s until `stop`: due feeds, then pending full texts (ADR-0012).
     def run : Nil
       Log.info { "Fetching due feeds every #{TICK.total_seconds.to_i} s in this process" }
       cleanup_at = Time.instant + CLEANUP_AFTER
       until @stopping
         logged("tick") { tick }
+        logged("extraction") { extract } unless @stopping
         if !@stopping && Time.instant >= cleanup_at
           logged("cleanup") { Maintenance::Cleanup.run }
           cleanup_at = Time.instant + CLEANUP_EVERY
@@ -70,7 +71,28 @@ module Fetching
     # hosts are fetched at once. Each feed is claimed right before its own fetch.
     def tick(now : Time = Time.utc) : Array(Int64)
       due = Feeds::Queries.due_feeds(now, BATCH)
-      groups = due.group_by { |(_, url)| URI.parse(url).host.to_s.downcase }.values
+      by_host(due) { |id| logged("feed #{id}") { fetch(id) }; true }
+      due.map(&.[0])
+    end
+
+    # Extracts the pending entries once, as `tick` fetches feeds: one host at a time, each entry
+    # claimed right before its own robots.txt and page (ADR-0007, ADR-0012). Returns the ids selected.
+    # The pass claims nothing new after one deadline, and a host that failed for now (`retry`) gets
+    # no more requests in it, so a slow site cannot hold up the next tick for long (Phase 2.2 review).
+    def extract(now : Time = Time.utc) : Array(Int64)
+      pending = Extraction::Pipeline.pending(now, BATCH)
+      by_host(pending, stop_at: Time.instant + @deadline) do |id|
+        outcome = nil
+        logged("entry #{id}") { outcome = Extraction::Pipeline.run(id, Time.instant + @deadline) }
+        outcome != "retry"
+      end
+      pending.map(&.[0])
+    end
+
+    # Items of one host go to one fiber, one after the other; at most `@concurrency` hosts at once.
+    # A host's items stop when *work* answers false, and all of them at *stop_at*.
+    private def by_host(items : Array({Int64, String}), stop_at : Time::Instant? = nil, &work : Int64 -> Bool) : Nil
+      groups = items.group_by { |(_, url)| (URI.parse(url).host rescue nil).to_s.downcase }.values
       queue = Channel(Array({Int64, String})).new(groups.size)
       groups.each { |group| queue.send(group) }
       queue.close
@@ -81,8 +103,8 @@ module Fetching
         spawn do
           while group = queue.receive?
             group.each do |(id, _)|
-              break if @stopping
-              logged("feed #{id}") { fetch(id) }
+              break if @stopping || stop_at.try { |at| Time.instant >= at }
+              break unless work.call(id)
             end
           end
         ensure
@@ -90,7 +112,6 @@ module Fetching
         end
       end
       fibers.times { done.receive }
-      due.map(&.[0])
     end
 
     # The claim of ADR-0007: its lease (the `locked_until` it set) when this worker owns the feed
@@ -197,7 +218,7 @@ module Fetching
     end
 
     # `Retry-After` of a 429 or 503, in seconds or as an HTTP date.
-    private def self.retry_after(result : SafeHTTP::Result, now : Time) : Time?
+    def self.retry_after(result : SafeHTTP::Result, now : Time) : Time?
       return unless result.status.in?(429, 503)
 
       value = result.headers["Retry-After"]?.try(&.strip) || return

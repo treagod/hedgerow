@@ -144,15 +144,16 @@ module Hedgerow
 
       # Whether the plan of *sql* reads a whole table, for specs that check that list queries use an
       # index (Phase 1.4). SQLite: a `SCAN` of a table. PostgreSQL: a `Seq Scan`, or no `Index Cond` on
-      # `user_id` (a walk over a whole index).
-      def self.full_scan?(sql : String, args : Array, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default) : Bool
+      # *bound* (a walk over a whole index): `user_id` for the user's rows.
+      def self.full_scan?(sql : String, args : Array, conn : Marten::DB::Connection::Base = Marten::DB::Connection.default,
+                          bound : String = "user_id") : Bool
         text = plan(sql, args, conn)
         if conn.is_a?(Marten::DB::Connection::SQLite)
           # A `SCAN` of a co-routine reads a subquery's rows (Marten's COUNT wraps one), not a table.
           coroutines = text.lines.compact_map(&.lchop?("CO-ROUTINE "))
           return text.lines.any? { |step| step.lchop?("SCAN ").try { |name| !coroutines.includes?(name.split(' ').first) } }
         end
-        text.includes?("Seq Scan") || !text.matches?(/Index Cond: .*user_id/)
+        text.includes?("Seq Scan") || !text.matches?(/Index Cond: .*#{Regex.escape(bound)}/)
       end
 
       # Whether the plan of *sql* seeks into an index of `user_entries` with `<column> <op> ?` (`<` or

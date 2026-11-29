@@ -14,7 +14,7 @@ private def expect_limit(count : Int32, &) : Nil
     response = yield i
     blocked = i == count - 1
     throttled?(response).should eq blocked
-    {403, 422}.includes?(response.status).should be_true unless blocked
+    {403, 404, 422}.includes?(response.status).should be_true unless blocked
   end
 end
 
@@ -38,6 +38,7 @@ describe "Rate limits (ADR-0017)" do
       "delete_account_user" => {5, 15.minutes}, "delete_account_address" => {5, 15.minutes},
       "feed_new_user" => {30, 10.minutes}, "feed_new_address" => {30, 10.minutes},
       "opml_import_user" => {30, 10.minutes}, "opml_import_address" => {30, 10.minutes},
+      "full_text_user" => {30, 10.minutes}, "full_text_address" => {30, 10.minutes},
       "image_user" => {600, 1.minute}, "image_address" => {600, 1.minute},
     })
     rules.all?(&.strategy.==(MartenThrottle::StrategyName::SlidingWindow)).should be_true
@@ -95,8 +96,10 @@ describe "Rate limits (ADR-0017)" do
     end
   end
 
-  # Both can cause outbound requests; invalid input answers 422 without one.
-  {"/feeds/new" => {"url" => "ftp://example.test/feed"}, "/opml/import" => {} of String => String}.each do |path, data|
+  # Each can cause outbound requests; invalid input (and an entry the user does not have) answers
+  # 422 or 404 without one.
+  {"/feeds/new" => {"url" => "ftp://example.test/feed"}, "/opml/import" => {} of String => String,
+   "/entries/999999/full-text" => {} of String => String}.each do |path, data|
     it "limits #{path} to 30 per 10 minutes per user, from any address" do
       SpecAccounts.create_user("admin@example.test", admin: true)
       browser = Browser.new.sign_in_as(SpecAccounts.create_user("user@example.test"))

@@ -35,7 +35,7 @@ describe "CSRF (ADR-0017)" do
       "folders:delete" => "/folders/#{folder.pk}/delete", "opml:import" => "/opml/import",
       "folders:toggle" => "/folders/#{folder.pk}/toggle", "folders:mark_read" => "/folders/#{folder.pk}/mark-read",
       "feeds:mark_read" => "/feeds/#{subscription.pk}/mark-read", "scopes:mark_read" => "/unread/mark-read",
-      "entries:change" => "/entries/#{entry.pk}/star",
+      "entries:change" => "/entries/#{entry.pk}/star", "entries:full_text" => "/entries/#{entry.pk}/full-text",
     }
     # One route, four changes: each needs the token.
     paths = routes.values + %w(unstar read unread).map { |change| "/entries/#{entry.pk}/#{change}" } +

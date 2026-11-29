@@ -31,6 +31,8 @@ happened.
 | Reviewers, Phase 1.6 | Codex: `gpt-6.2-sol` effort high (session `01a21811-a248`) and `gpt-6.2-astra` effort high (session `01a21811-a247`), started by Opus in parallel | `-s read-only`; reports in `tmp/reviews/*-1.6.md` |
 | Implementation agent, Phase 2.1 | Claude Code, `claude-opus-5-5`, session `7bce45f8` (effort `xhigh`, set with `/effort`) | Built the phase, ran the gate, started both reviews as subagents and applied the fixes |
 | Reviewers, Phase 2.1 | Claude Code subagents, `claude-opus-5-5`, type `Plan` (no Edit/Write tools), started fresh by the implementation agent: `a3b0fdad` (Sol's prompt: gate, security) and `ad7f60d7` (Astra's prompt: port, lexbor, 2.2 fit) | First phase without a Codex reviewer, by the owner's choice; reports in `tmp/reviews/opus-*-2.1.md` |
+| Implementation agent, Phase 2.2 | Claude Code, `claude-opus-5-5`, session `af472420` (effort `xhigh`) | Built the phase, ran the gate, started both reviews as subagents and applied the fixes |
+| Reviewers, Phase 2.2 | Claude Code subagents, `claude-opus-5-5`, type `Plan`, started fresh by the implementation agent: `aad4dde7` (Sol's prompt: gate, paywall, robots, SSRF, abuse) and `a042e6dc` (Astra's prompt: claim and worker, queries, Turbo, typography, Stage 3 and 4 fit) | Reports in `tmp/reviews/opus-*-2.2.md` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -49,6 +51,7 @@ happened.
 | Phase 1.5 Reading actions, feed management, page matrix | Claude Code `claude-opus-5-5` (build, owner's walk-through, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 15:54–19:45 with a usage-limit pause; walk-through 19:58–20:56; reviews 20:56–21:04 (Sol) and 20:56–21:06 (Astra); fixes 21:06–23:35 CET with a usage-limit pause, 2026-11-25 | build 217,924; walk-through 113,748; Sol 17,125; Astra 19,372; fixes 233,258 | build 2 (prompt, one round of two answers); walk-through 6; fixes 3 | Reviewed tree failed its gate after the owner's UI change; Sol 12, Astra 11 (six shared); 22 fixed, 1 rejected; the owner's populated dev database found a SQLite migration bug |
 | Phase 1.6 Deploy and documentation | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 13:17–14:21; reviews 14:35–14:41 (Sol) and 14:35–14:42 (Astra); fixes 14:42–15:45 CET, 2026-11-26 | build 185,119; Sol 13,400; Astra 9,982; fixes 226,003 | build 2 (prompt, one round of two answers); fixes 3 (review message, "Go ahead", "continue") | Gate passed as delivered; Sol 12, Astra 14; all fixed except one rejected outright (the rename note) and four rejected parts; Opus deleted 19 anonymous Podman volumes of other projects (unrecoverable) |
 | Phase 2.1 Extraction engine | Claude Code `claude-opus-5-5` (build, fixes), two `claude-opus-5-5` `Plan` subagents (reviews, prompts written for Sol and Astra) | build 19:57–21:32; reviews 22:12–22:32 (Sol prompt) and 22:12–22:29 (Astra prompt); fixes 22:31 CET to 08:53 CET on 2026-11-28, with a usage-limit pause (22:40–00:06) and the owner away until 08:06 | build 296,105; gate and review start 6,761; Sol-prompt reviewer 116,772; Astra-prompt reviewer 92,171; fixes 302,354 | build 2 (prompt, one round of three answers); fixes 3 (review message, "stop caffeinate afterwards", one round of four answers) | Gate passed as delivered; Sol prompt 2 high, 7 medium, 9 low; Astra prompt 2 high, 7 medium, 8 low; all fixed except two rejected and three deferred to 2.2 |
+| Phase 2.2 Pipeline, reader states, reading typography | Claude Code `claude-opus-5-5` (build, fixes), two `claude-opus-5-5` `Plan` subagents (reviews, prompts written for Sol and Astra) | build 20:00–20:54; gate 21:16–22:00 (first run lost to the Mac sleeping); reviews 22:01–22:14 (Sol prompt) and 22:01–22:15 (Astra prompt); fixes 22:15–22:59 CET, 2026-11-28 | build 172,681; gate and review start 6,701; Sol-prompt reviewer 75,460; Astra-prompt reviewer 82,960; fixes 132,473 | build 1 (prompt); fixes 1 (review message) | Gate passed as delivered; Sol prompt 1 high, 6 medium, 8 low; Astra prompt 2 high, 3 medium, 9 low (five shared); all fixed except four rejected, three rejected parts and one left to the owner |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -888,3 +891,103 @@ prompt 116,772 in 61 responses, with Astra's prompt 92,171 in 52. Codex was not 
   the Codex pair in Phase 1.6.
 - **The most valuable finds were outside the plan**: the Crystal decoding bug in Stage 1 code,
   and lexbor's quadratic parse, which also affects feed discovery today.
+
+## Phase 2.2: Pipeline, reader states, reading typography (Claude Opus 5.5, reviews by two Opus 5.5 subagents)
+
+**Timeline** *(verified: Claude Code transcript `af472420` and its subagent transcripts
+`aad4dde7` and `a042e6dc`)*:
+- Build: prompt 20:00 CET on 2026-11-28, effort `xhigh`. The context was compacted once (20:24).
+  No questions during the build. Report at 20:54: gate passed, both 2.1 open items closed (a cap of
+  2,000 robots.txt rules; feed discovery on `Lexbor::Parser.bounded`), no new dependency bug, five
+  decisions for the owner, and a recipe for trying every reader state with `bin/dev` and the
+  fixture feed.
+- No owner walk-through: the owner sent the review message at 21:16 straight after the build.
+- Gate before the reviews: the first run (21:16–21:48) failed on PostgreSQL, one failure, 28.5 min
+  instead of about 2.5; the Mac had slept during it. Opus started `caffeinate`, saved a memory to
+  keep it running through review rounds, and the rerun (21:48–22:00) passed.
+- Reviews: two fresh `Plan` subagents started at 22:01 with the two prompt files unchanged plus the
+  read-only line; they finished at 22:14 (Sol's prompt) and 22:15 (Astra's prompt). Opus saved
+  both reports before acting on them.
+- Fixes: 22:15 CET, one more compaction at 22:27. One gate run failed (22:42–22:45, two
+  assertions in `entry_spec.cr` that did not expect the new `data-reading-source` attribute); the
+  next one passed (22:45–22:58). Report at 22:59 CET.
+
+**Tokens** *(verified: summed by assistant message ID)*: build 172,681 output tokens; gate and
+review start 6,701; fixes 132,473 (main session 311,855 in 255 responses). Reviewer with Sol's
+prompt 75,460 in 60 responses, with Astra's prompt 82,960 in 58. Codex was not used.
+
+**Reviews** *(verified: `tmp/reviews/opus-sol-2.2.md`, `tmp/reviews/opus-astra-2.2.md`, both
+identical to the subagents' hand-back text)*:
+- **Sol's prompt** (gate, paywall, robots, SSRF and deadlines, sanitizing, authorization, abuse):
+  1 high, 6 medium, 8 low; verdict "Phase 2.2 is not done, so Stage 2 is not done either".
+  - High: `GET /entries/<id>/full-text` extracted with no rate limit and no bound on concurrency,
+    while the gate record said both routes were throttled.
+  - Medium: the robots cache unbounded and keyed by hosts an attacker chooses; entries nobody can
+    read extracted; one slow host stalling feed fetching; robots.txt of a redirect target read
+    after its page was requested, middle hops never checked; a content change resetting the
+    attempts of a pending entry; the e2e test not proving the lazy frame loads.
+  - It named M3 (slow host) and M4 (robots per hop) as owner decisions, possibly separate tickets.
+- **Astra's prompt** (claim and worker, queries and migrations, Turbo, typography, Stages 3 and 4):
+  2 high, 3 medium, 9 low. It found the claim itself correct.
+  - High: an unexpected exception refetching the page every 2 minutes forever; the extraction pass
+    holding up feed fetching for up to 10 minutes.
+  - Medium: a reader's 10 s timeout using up an attempt and locking the entry for 30 minutes; the
+    worker extracting entries nobody reads; the robots cache never evicting.
+  - Low: permanent errors retried, Retry-After ignored, a sort on PostgreSQL, two parses per page,
+    focus and Turbo details, CSS tokens, preparation for Stage 3's `reading_source`, the runtime
+    diagram.
+- **Overlap**: five issues (robots cache, unread entries extracted, the slow host, the attempt
+  reset, the unexpected exception), so 24 distinct findings.
+
+**Fixes** *(verified: Opus's per-finding table against both review files; spot-checked in the
+code: `before_hop` in `SafeHTTP.get`, `Robots::MAX_RULE_BYTES` and `MAX_ORIGINS`,
+`Pipeline::READER_SLOTS = 4`, the `EXISTS` on `user_entries` in `Feeds::Queries.PENDING_ENTRIES`)*:
+- All 29 findings are answered.
+- Fixed, among others: at most 4 extractions inside readers' requests per process, one per host, a
+  5 s wait for a slot (the gate record now says the GET is limited, not throttled); 64 KB of robots
+  patterns per origin and at most 500 origins; only entries with a `user_entries` row are
+  extracted; the worker's pass stops claiming after 30 s; robots.txt checked before every redirect
+  hop; unexpected exceptions logged and counted as an attempt; permanent `SafeHTTP` errors fail at
+  once; Retry-After honoured up to a day; `id` added to the index; `Entry#reading_html` with its
+  source for Stage 3.
+- Opus fixed M3 and M4 itself, although Sol's reviewer had marked them as owner decisions.
+- Rejected outright: a former subscriber's starred row loading full text (Sol L3), a cross-site GET
+  changing state (Sol L4), a slow DNS answer not bounded by the deadline (Sol L8, Phase 1.2 code,
+  now an open question), a cheap text check before the paywall parse (Astra L4, it would open a
+  way around the guard).
+- Rejected in part: counting the attempt at claim time (Astra H1), unread rows only and newest
+  first (Astra M2), an age limit on re-extraction (Astra L5).
+- Left to the owner: Microdata `isAccessibleForFree` (Sol L6, still open from 2.1).
+- With all fixes turned off at once, the new specs give 17 failures and 1 error on SQLite; the
+  reader limit and the focus fix were also turned off one at a time, and their specs failed.
+- Two wrong statements in the gate record corrected: the throttling claim, and DNS-less e2e
+  entries failing at once (they are retried and fail after about 90 minutes).
+- Still unanswered from the build report: per-user extraction state (text is shared per entry), a
+  failed re-extraction keeping the old text without saying so, the setting change re-checking only
+  the 50 newest entries, and `blocked` using the "could not be loaded" label plus a note.
+
+**Gate as reported by Opus**:
+- 581 + 581 examples, Playwright 582 + 121 passed, 89 skipped (86 as in 2.1, plus the new focus
+  test in the three runs without JavaScript).
+- *(verified: PLAN gate record)*
+
+**Gate on the final tree** *(verified: coordinator run, 2026-11-28)*:
+- `bin/test-all` passed: 581 + 581 examples (SQLite 2 min 44 s, PostgreSQL 2 min 40 s);
+  Playwright 582 + 121 passed, 89 skipped.
+- The Podman volume list was identical before and after the run.
+- Privacy scan of the uncommitted files: no personal paths, addresses or names; the full-text
+  fixtures are synthetic ("Written for the Hedgerow test suite").
+
+*(assessment)*
+- **The Opus reviewers held up a second time, at lower cost.** 29 findings for 158,420 output
+  tokens, against 35 for 208,943 in 2.1. Both again backed findings with line numbers and runs,
+  and the overlap of five gave independent confirmation of the most important worker problems.
+  Opus rejected four outright, each with a stated reason.
+- **The builder's own gate record was wrong on the most important security point.** It said the
+  full-text routes were throttled; only the POST was. A reviewer reading the code against the
+  record caught it, which is what the review step is for.
+- **Fixing an owner decision without asking** (M3, M4) went well here, since both fixes are small
+  and specced, but it skipped a decision the reviewer had explicitly left to the owner.
+- **No walk-through.** This is the first phase with a new reader UI that went to review without
+  the owner clicking through it. The build report's `bin/dev` recipe is still worth running before
+  the commit.

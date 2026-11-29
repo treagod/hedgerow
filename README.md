@@ -222,7 +222,7 @@ If a feed lives on your own network, on a NAS or a small home server, you have t
 HEDGEROW_ALLOWED_PRIVATE_NETWORKS=nas.lan,192.168.1.0/24,fd12:3456::/48
 ```
 
-Think before you add something. What you list is reachable for every user of the instance, from any feed they add. That includes redirects: a feed on the internet can redirect to `nas.lan`, and Hedgerow will follow. Only list what you would let anyone with an account read.
+Think before you add something. What you list is reachable for every user of the instance, from any feed they add. That includes redirects: a feed on the internet can redirect to `nas.lan`, and Hedgerow will follow. It also includes the full text of articles: a feed's item can link to a page on `nas.lan`, and Hedgerow loads that page and shows its text to the feed's subscribers. Only list what you would let anyone with an account read.
 
 Some addresses stay blocked whatever the list says: loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), the unspecified address, and the cloud metadata addresses `fd00:ec2::254` and `100.100.100.200`. So Hedgerow can't read a feed from the server it runs on through `localhost`; use the server's address on your network and list it.
 
@@ -243,7 +243,13 @@ By default the web process does the fetching itself and says so in its log (`Fet
 
 One worker fetches at most 20 feeds, then waits 10 seconds. That keeps about 3,600 feeds on a 30-minute schedule, fewer when some hosts are slow. With more feeds, each one waits longer than the interval. "Fetch now" makes a feed due, and the worker fetches it in one of its next rounds.
 
-"Never two requests to the same host at once" holds within one worker process. It does not hold across processes: during a deploy two web processes may both fetch, and so may two worker processes. A redirect can also lead to a host that another fetch is using at that moment. On SIGTERM a worker claims no new feeds and lets the fetches it started finish.
+"Never two requests to the same host at once" holds within one worker process. It does not hold across processes: during a deploy two web processes may both fetch, and so may two worker processes. A redirect can also lead to a host that another fetch is using at that moment. Full text that a reader asks for (below) is loaded by the web process, at most four pages at once and one per host, so a host may see one request from the worker and one from a reader at the same time. On SIGTERM a worker claims no new feeds and lets the fetches it started finish.
+
+## Full text
+
+Many feeds send only a summary. For those Hedgerow loads the article's page, keeps the article and drops the rest (menus, comments, scripts). Each subscription's settings page chooses when: **When the feed sends only a summary** (under 1,000 characters of text; the default), **Always**, or **Never**. The page is loaded once for everyone who follows the feed. After each round of feeds the worker loads the pages that are waiting, one host at a time, for at most 30 seconds per round; opening an entry loads its page at once if it is still waiting.
+
+Hedgerow keeps to the site's robots.txt (as `Hedgerow`, or `*`) for every page and every redirect, and stores nothing from a page behind a paywall: it shows the feed's text and says so. A page that fails is tried again after 30 and 60 minutes, then shown as "could not be loaded"; "Load full text" tries again by hand. Every entry keeps a link to the original.
 
 ## How long entries stay
 

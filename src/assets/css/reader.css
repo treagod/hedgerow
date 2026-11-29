@@ -1,8 +1,32 @@
-/* Article content (ADR-0002). Stage 2 adds the full-text typography. */
+/* Article content (ADR-0002), feed content and full text alike: the design system's reading
+   typography. Source Serif 4, 19.5 px / 1.76 from 768 px, 18 px on the phone, at most 710 px wide
+   (`--reader-measure` on .app-reader-inner). Only what the sanitizer keeps needs styling (ADR-0010). */
 @layer reader {
-  .reader-copy { overflow-wrap: anywhere; }
+  .reader-copy { font-family: var(--font-reading); font-size: var(--text-reading); line-height: 1.76; letter-spacing: -.005em; overflow-wrap: anywhere; }
+  .reader-copy :is(p, ul, ol, dl, figure, blockquote, pre, table, details) { margin: 0 0 1.45em; }
+  .reader-copy :is(h2, h3, h4, h5, h6) { font-family: var(--font-ui); line-height: 1.25; letter-spacing: -.02em; margin: 2em 0 .6em; }
+  .reader-copy h2 { font-size: 1.5rem; letter-spacing: -.025em; }
+  .reader-copy h3 { font-size: 1.25rem; }
+  .reader-copy :is(h4, h5, h6) { font-size: 1.05rem; }
+  .reader-copy a { text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--color-accent); }
+  .reader-copy :is(ul, ol) { padding-left: 1.4em; }
+  .reader-copy li + li { margin-top: .35em; }
+  .reader-copy dt { font-weight: 600; }
+  .reader-copy dd { margin: 0 0 .5em 1.4em; }
   .reader-copy img, .reader-copy video { max-width: 100%; height: auto; }
-  .reader-copy figure { margin: 0 0 1.45em; }
+  .reader-copy figcaption { margin-top: var(--space-2); font-family: var(--font-ui); font-size: var(--text-sm); line-height: 1.5; color: var(--color-text-muted); }
+  .reader-copy blockquote { padding-left: 1em; border-left: 3px solid var(--color-border); color: var(--color-text-muted); }
+  .reader-copy :is(code, kbd, samp) { font-family: var(--font-mono); font-size: .85em; }
+  .reader-copy :not(pre) > code { padding: .1em .3em; border-radius: var(--radius-sm); background: var(--color-surface-subtle); }
+  .reader-copy pre { padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-subtle); line-height: 1.5; }
   .reader-copy pre, .reader-copy table { display: block; max-width: 100%; overflow-x: auto; }
-  .reader-copy blockquote { margin: 0 0 1.45em; padding-left: 1em; border-left: 3px solid var(--color-border); color: var(--color-text-muted); }
+  .reader-copy table { border-collapse: collapse; font-family: var(--font-ui); font-size: var(--text-sm); line-height: 1.5; }
+  .reader-copy :is(th, td) { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+  .reader-copy caption { padding-bottom: var(--space-2); color: var(--color-text-muted); text-align: left; }
+  .reader-copy hr { margin: 2em 0; border: 0; border-top: 1px solid var(--color-border); }
+  .reader-copy summary { cursor: pointer; font-weight: 600; }
+
+  @media (max-width: 767px) {
+    .reader-copy { font-size: var(--text-lg); }
+  }
 }

@@ -47,9 +47,11 @@ export default class extends Controller {
 
   // The focused control inside a frame, when one of its forms is sent (Turbo then disables the
   // button, which drops the focus) or just before the frame renders under it. `submit` is listened
-  // to in the capture phase: the frame's own form observer stops it from bubbling.
+  // to in the capture phase: the frame's own form observer stops it from bubbling. A form that
+  // targets another frame ("Load full text" renders the whole reader) counts for that frame.
   remember(event) {
-    const frame = event.target.closest("turbo-frame")
+    const target = event.target.dataset?.turboFrame
+    const frame = (target && document.getElementById(target)) || event.target.closest("turbo-frame")
     const active = document.activeElement
     if (frame && active && active !== document.body && frame.contains(active)) this.focus = { frame: frame.id, id: active.id }
   }
@@ -123,14 +125,16 @@ export default class extends Controller {
   }
 
   // The focus fell to <body> when the frame re-rendered under it, or it is on a pane the phone hid:
-  // it goes to the control with the same id, else to `fallback`, else to the frame's heading.
+  // it goes to the control with the same id, else to `fallback`, else to the frame's heading (the
+  // reader's, for a frame inside it such as the full text).
   restoreFocus(frame, fallback) {
     const remembered = this.focus?.frame === frame.id ? this.focus : null
     if (remembered) this.focus = null // another frame's (the sidebar reloading meanwhile) stays
     const active = document.activeElement
     if (active && active !== document.body ? shown(active) : !remembered) return
     const same = remembered?.id ? frame.querySelector(`#${CSS.escape(remembered.id)}`) : null
-    ;[same, fallback, frame.querySelector("h1[tabindex='-1']")].find(shown)?.focus()
+    const heading = (frame.closest("#article_reader") ?? frame).querySelector("h1[tabindex='-1']")
+    ;[same, fallback, heading].find(shown)?.focus()
   }
 
   sync(pathname) {

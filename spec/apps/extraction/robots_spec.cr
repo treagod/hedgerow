@@ -122,6 +122,23 @@ describe Extraction::Robots do
       (Time.instant - started).should be < 2.seconds
     end
 
+    it "reads 2,000 rules for Hedgerow, and disallows everything beyond that" do
+      txt = "User-agent: *\n" + (1..2_000).join { |n| "Disallow: /closed-#{n}\n" }
+      Robots.rules(txt).size.should eq 2_000
+      allows?(txt, "/open").should be_true
+      allows?(txt + "Disallow: /closed-2001\n", "/open").should be_false
+      Robots.rules(txt + "Disallow: /closed-2001\n").should eq Robots::DISALLOW_ALL
+      # Only the groups that apply count: other crawlers' rules cost no time here.
+      other = "User-agent: OtherBot\n" + (1..5_000).join { |n| "Disallow: /x-#{n}\n" }
+      allows?(other + "User-agent: *\nDisallow: /closed\n", "/open").should be_true
+    end
+
+    it "disallows everything when the patterns for Hedgerow take more than 64 KB" do
+      allows?("User-agent: *\nDisallow: /#{"a" * (64 * 1024 - 1)}\n", "/open").should be_true
+      Robots.rules("User-agent: *\nDisallow: /#{"a" * (64 * 1024)}\n").should eq Robots::DISALLOW_ALL
+      allows?("User-agent: OtherBot\nDisallow: /#{"a" * 100_000}\nUser-agent: *\nDisallow: /closed\n", "/open").should be_true
+    end
+
     it "matches many star patterns against a long path in linear time" do
       txt = "User-agent: *\n" + "Disallow: /#{"*a" * 4_000}\n" * 300
       started = Time.instant
@@ -144,11 +161,13 @@ describe Extraction::Robots do
     end
 
     it "allows everything when robots.txt is missing, and caches that answer" do
-      SpecFeeds.with_fixtures do |server| # spec/fixtures has no robots.txt: 404
-        Robots.allowed?(server.url("/feeds/page.html"), deadline).should be_true
-        Robots.allowed?(server.url("/private/page.html"), deadline).should be_true
-        server.request_count("/robots.txt").should eq 1
-      end
+      server = HedgerowTest::FixtureServer.new(fixtures_root: File.expand_path("spec/fixtures/feeds")).start # no robots.txt: 404
+      Fetching::SafeHTTP.allow_loopback_for_specs!(server.port)
+      Robots.allowed?(server.url("/page.html"), deadline).should be_true
+      Robots.allowed?(server.url("/private/page.html"), deadline).should be_true
+      server.request_count("/robots.txt").should eq 1
+    ensure
+      server.try &.close
     end
 
     it "keeps one cache entry per scheme, host and port" do
@@ -196,6 +215,25 @@ describe Extraction::Robots do
       blocked.kind.should eq "blocked" # ADR-0009
       Robots.allowed?("ftp://example.test/file", deadline).should be_false
       Robots.allowed?("http://example.test:99999999999/story.html", deadline).should be_false
+    end
+
+    it "disallows everything for a robots.txt with more than 2,000 rules, and caches that answer" do
+      server, port, requests = status_server(200, "User-agent: *\n" + (1..2_001).join { |n| "Disallow: /closed-#{n}\n" })
+      Fetching::SafeHTTP.allow_loopback_for_specs!(port)
+      2.times { Robots.allowed?("http://127.0.0.1:#{port}/open", deadline).should be_false }
+      requests[0].should eq 1
+    ensure
+      server.try &.close
+    end
+
+    it "keeps at most #{Robots::MAX_ORIGINS} origins cached, dropping the oldest" do
+      SpecFeeds.with_fixtures do |server|
+        Fetching::SafeHTTP.resolver = ->(host : String) { host.ends_with?(".test") ? ["127.0.0.1"] : [] of String }
+        (0..Robots::MAX_ORIGINS).each { |n| Robots.allowed?("http://h#{n}.test:#{server.port}/page", deadline).should be_true }
+        Marten.cache.read("robots:http://h0.test:#{server.port}").should be_nil
+        Marten.cache.read("robots:http://h1.test:#{server.port}").should_not be_nil
+        Marten.cache.read("robots:http://h#{Robots::MAX_ORIGINS}.test:#{server.port}").should_not be_nil
+      end
     end
 
     it "disallows everything for a robots.txt over 512 KB, and caches that answer" do

@@ -73,6 +73,9 @@ Marten.configure do |config|
       rule "#{name}_user", path, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_user
       rule "#{name}_address", path, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_address
     end
+    # "Load full text" fetches robots.txt and the page (ADR-0017).
+    rule "full_text_user", %r{\A/entries/\d+/full-text\z}, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_user
+    rule "full_text_address", %r{\A/entries/\d+/full-text\z}, limit: 30, per: 10.minutes, methods: ["POST"], identifier: by_address
     rule "image_user", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_user
     rule "image_address", "/img/*", limit: 600, per: 1.minute, methods: ["GET"], identifier: by_address
   end

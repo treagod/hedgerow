@@ -76,6 +76,11 @@ module Reader
     end
 
     private def prefetch? : Bool
+      ListPage.prefetch?(request)
+    end
+
+    # A browser's prefetch or the service worker's precache: not a reader looking (Stage 3).
+    def self.prefetch?(request : Marten::HTTP::Request) : Bool
       PREFETCH.any? { |name| request.headers[name]?.try(&.includes?("prefetch")) } ||
         request.headers["X-Hedgerow-Precache"]? == "1"
     end
@@ -158,7 +163,8 @@ module Reader
         url:         entry.url.try { |url| url if url.matches?(%r{\Ahttps?://}i) },
         lang:        feed.language.try { |lang| lang if lang.matches?(LANGUAGE) },
         byline:      {author: entry.author.presence, date: Hedgerow::Dates.absolute(row.published_at!, zone), iso: row.published_at!.to_rfc3339},
-        body:        {content: entry.content_html.presence.try { |html| ImageURL.rewrite(html) }, summary: entry.summary_text.presence},
+        frame_only:  false,
+        full_text:   FullText.build(entry, request.full_path, lazy: true),
         nav:         {
           next:     scope.next_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },
           previous: scope.previous_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },

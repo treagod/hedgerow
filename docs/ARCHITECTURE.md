@@ -19,6 +19,7 @@ HTML improved by Turbo and Stimulus, SQLite or PostgreSQL, no other service. Dec
    │
    │      bin/manage worker   (HEDGEROW_WORKER=external, its own container/role)
    │        ├─ every 10 s: claim due feeds → SafeHTTP → FeedParser → Sanitizer → Ingest
+   │        ├─ then, for at most 30 s: claim pending entries → robots.txt + SafeHTTP → Readability → Sanitizer (S2)
    │        └─ daily: Maintenance::Cleanup (retention, sessions, SQLite space; ADR-0025)
    ▼
  Database: SQLite file in /app/data (WAL)  or  PostgreSQL
@@ -206,7 +207,7 @@ added by that stage's migrations, not before. What is deleted when: ADR-0025.
 | `published_at` | time, indexed | whole seconds; set at insert, never changed (ADR-0006) |
 | `last_seen_at` | time | last time the item was in a parsed document (ADR-0025) |
 | `extracted_html` | text, null | **S2**, sanitized |
-| `extraction_status` | string(16), default `none` | **S2**: `none`, `pending`, `ok`, `failed`, `paywalled`, `blocked` |
+| `extraction_status` | string(16), default `none` | **S2**: `none`, `pending`, `ok`, `failed`, `paywalled`, `blocked`; indexed with `extraction_locked_until` and `id` (the worker's pending query, in its order) |
 | `extraction_locked_until` | time, default 1970-01-01 | **S2**: claim and "not before" for retries (ADR-0007) |
 | `extraction_attempts` | int, default 0 | **S2**: failed attempts; the third sets `failed` |
 | `extracted_at` | time, null | **S2**; re-extraction at most once per 24 h |

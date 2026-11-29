@@ -181,7 +181,7 @@ describe "Opening an entry (ADR-0003)" do
       url: "javascript:alert(1)")
     SpecFeeds.user_entry(user, entry)
     page = Browser.new.sign_in_as(user).get("/all/entries/#{entry.id}").content
-    page.should contain %(<div class="reader-copy" lang="de-AT">)
+    page.should contain %(<div class="reader-copy" data-reading-source="feed" lang="de-AT">)
     page.should contain %(src="/img/)
     page.should_not contain "cdn.example"
     page.should_not contain "javascript:"
@@ -223,7 +223,7 @@ describe "Opening an entry (ADR-0003)" do
     pages["sidebar"].content.should contain("&lt;b onclick=")
     reader = pages["reader"].content
     reader.should contain("&lt;img src=x onerror=") # the author, as text
-    reader.should contain(%(<div class="reader-copy" lang="de-AT">))
+    reader.should contain(%(<div class="reader-copy" data-reading-source="feed" lang="de-AT">))
 
     # Each proxied URL decodes to its original: the card's thumbnail, the body's image.
     proxied = ->(html : String) do

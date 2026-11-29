@@ -9,10 +9,23 @@ module Extraction
     AGENT     = "hedgerow" # the product token of SafeHTTP's User-Agent
     TTL       = 24.hours
     MAX_BYTES = 512 * 1024 # RFC 9309 2.5: at least 500 KiB; a larger file disallows everything
+    # More rules than this for Hedgerow (its own groups, or `*`) disallow everything too. Each
+    # `allowed?` call tries every rule; large sites have hundreds, and 2,000 keep the worst case
+    # (star patterns, a 2,048-character non-ASCII URL) at 31 ms, against 562 ms for the 37,449
+    # that fit in 512 KB (Phase 2.2 gate record).
+    MAX_RULES = 2_000
+    # The same for more than this many bytes of patterns: what is cached per origin stays small.
+    # Large real sites stay far below (ADR-0012 fails closed beyond it).
+    MAX_RULE_BYTES = 64 * 1024
+    # Origins kept in the cache at most (Marten's memory store never evicts, Phase 2.2 review).
+    MAX_ORIGINS = 500
 
     record Rule, allow : Bool, pattern : String
 
     DISALLOW_ALL = [Rule.new(false, "/")]
+
+    # The cache keys written by this process, oldest first.
+    @@cached = Deque(String).new
 
     # False for a Disallow and for a URL that is not http(s); raises Fetching::SafeHTTP::Error when
     # robots.txt cannot be read now.
@@ -28,7 +41,8 @@ module Extraction
       false
     end
 
-    # The rules of every group for Hedgerow, or else of every group for all crawlers (`*`).
+    # The rules of every group for Hedgerow, or else of every group for all crawlers (`*`); more
+    # than MAX_RULES, or more than MAX_RULE_BYTES of patterns, disallow everything.
     def self.rules(robots_txt : String) : Array(Rule)
       groups = [] of {Array(String), Array(Rule)}
       after_agent = false
@@ -50,7 +64,8 @@ module Extraction
       end
       own = groups.select(&.[0].includes?(AGENT))
       own = groups.select(&.[0].includes?("*")) if own.empty?
-      own.flat_map(&.[1])
+      rules = own.flat_map(&.[1])
+      rules.size > MAX_RULES || rules.sum(&.pattern.bytesize) > MAX_RULE_BYTES ? DISALLOW_ALL : rules
     end
 
     # The longest matching pattern decides, Allow on a tie; a path no rule matches is allowed.
@@ -86,7 +101,22 @@ module Extraction
         DISALLOW_ALL
       end
       Marten.cache.write(key, rules.join('\n') { |rule| "#{rule.allow ? 'A' : 'D'}#{rule.pattern}" }, expires_in: TTL)
+      remember(key)
       rules
+    end
+
+    # Drops the oldest of more than MAX_ORIGINS origins: at most 500 × 64 KB stay cached.
+    # ponytail: first in, first out, used or not; a key written again counts twice. An LRU when
+    # an instance reads from more origins than that within 24 h.
+    private def self.remember(key : String) : Nil
+      @@cached << key
+      Marten.cache.delete(@@cached.shift) if @@cached.size > MAX_ORIGINS
+    end
+
+    # Specs clear the cache before each example; this forgets its keys with it.
+    def self.forget_cached_for_specs!(env : Marten::Conf::Env = Marten.env) : Nil
+      raise "Extraction::Robots.forget_cached_for_specs! may only be called in the test environment" unless env.test?
+      @@cached.clear
     end
 
     private def self.unreachable(status : Int32) : NoReturn

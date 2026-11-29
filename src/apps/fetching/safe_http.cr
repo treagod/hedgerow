@@ -96,12 +96,15 @@ module Fetching
 
     @@allowed_loopback_port : Int32? = nil
 
+    # *before_hop* sees each URL before it is requested, the first one and every redirect; it may
+    # raise to stop there (robots.txt for article pages, Phase 2.2).
     def self.get(url : String, deadline : Time::Instant, headers : HTTP::Headers = HTTP::Headers.new,
                  max_bytes : Int32 = FEED_BYTES, max_redirects : Int32 = MAX_REDIRECTS,
-                 https_only : Bool = false, allow_private : Bool = true) : Result
+                 https_only : Bool = false, allow_private : Bool = true, before_hop : Proc(URI, Nil)? = nil) : Result
       uri = checked_uri(url, https_only)
       redirects = [] of Redirect
       loop do
+        before_hop.try &.call(uri)
         result = fetch(uri, deadline, headers, max_bytes, allow_private)
         location = result.headers["Location"]?
         return result.copy_with(redirects: redirects) unless REDIRECTS.includes?(result.status) && location

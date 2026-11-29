@@ -17,13 +17,20 @@ module Feeds
         schema.errors.add(:folder_id, I18n.t("feeds.edit.folder_invalid"))
         return process_invalid_schema
       end
+      if (mode = schema.full_text.presence) && !Subscription::FULL_TEXT.includes?(mode)
+        schema.errors.add(:full_text, I18n.t("feeds.edit.full_text_invalid"))
+        return process_invalid_schema
+      end
       super
     end
 
     def save_record : Nil
       title = schema.title.presence
       title = nil if title == record.feed!.title
-      record.update_columns(title: title, folder_id: schema.folder_id.try(&.to_i64), updated_at: Time.utc)
+      mode = schema.full_text.presence || record.full_text!
+      changed = mode != record.full_text
+      record.update_columns(title: title, folder_id: schema.folder_id.try(&.to_i64), full_text: mode, updated_at: Time.utc)
+      Extraction::Pipeline.requalify(record.feed_id!.as(Int64)) if changed
     end
 
     # From the dialog back to the list, which shows the new name and folder; the page stays with a notice.
@@ -38,6 +45,8 @@ module Feeds
       context[:title] = schema.title || record.title || ""
       context[:folders] = user.folders.order(:position, :name).to_a
       context[:folder_id] = schema.folder_id || record.folder_id
+      context[:full_text] = schema.full_text.presence || record.full_text
+      context[:full_text_modes] = Subscription::FULL_TEXT.map { |mode| {value: mode, label: "feeds.edit.full_text_#{mode}"} }
       context[:saved] = request.query_params["saved"]?
       context[:last_error] = feed.last_error.try { |kind| error_text(kind) }
       context[:last_success] = feed.last_success_at.try { |t| Hedgerow::Dates.absolute(t, zone) }

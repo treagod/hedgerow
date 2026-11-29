@@ -46,8 +46,10 @@ module Reader
     path "/mark-read", ScopeMarkReadHandler, name: "mark_read"
   end
 
-  # Mounted at `/entries`: `entries:change` (star, unstar, read, unread; `<id>` is the entry's id).
+  # Mounted at `/entries`: `entries:change` (star, unstar, read, unread; `<id>` is the entry's id) and
+  # `entries:full_text` (ADR-0012).
   ENTRY_ROUTES = Marten::Routing::Map.draw do
+    path "/<id:pk>/full-text", FullTextHandler, name: "full_text"
     path "/<id:pk>/<change:entry_change>", EntryChangeHandler, name: "change"
   end
 end

@@ -10,6 +10,9 @@ end
 
 if Marten.env.test? && ENV["HEDGEROW_E2E"]? == "1"
   Fetching::SafeHTTP.allow_loopback_for_specs!(4599)
+  # No DNS in e2e either (ADR-0020): the fixture server is an IP literal, and fixture entries that
+  # link to *.example hosts become pending full texts (ADR-0012) that must fail here, not on the network.
+  Fetching::SafeHTTP.resolver = ->(host : String) { [] of String }
   # Playwright signs up and signs in dozens of users from 127.0.0.1; the limits have their own specs.
   Marten.settings.throttle.as(MartenThrottle::Settings).enabled = false
 end

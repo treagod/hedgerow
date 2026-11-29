@@ -1,0 +1,4 @@
+# Synthetic robots.txt of the fixture server (Phase 2.2): only /fulltext/blocked/ is closed, so a
+# feed in spec/fixtures/feeds/fulltext.xml shows the "blocked" reader state.
+User-agent: *
+Disallow: /fulltext/blocked/

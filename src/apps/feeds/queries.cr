@@ -78,6 +78,17 @@ module Feeds
         [now, now, limit], {Int64, String})
     end
 
+    PENDING_ENTRIES = "SELECT e.id, e.url FROM entries e WHERE e.extraction_status = 'pending' AND e.extraction_locked_until <= ? " \
+                      "AND EXISTS (SELECT 1 FROM user_entries ue WHERE ue.entry_id = e.id) " \
+                      "ORDER BY e.extraction_locked_until, e.id LIMIT ?"
+
+    # Pending entries the worker may extract now, the longest waiting first (ADR-0007, ADR-0012):
+    # only entries someone has a row for, as only feeds someone follows are fetched. The others
+    # (the part of a new feed's first document that no subscriber got) wait until someone opens them.
+    def self.pending_entries(now : Time, limit : Int32) : Array({Int64, String?})
+      query(PENDING_ENTRIES, [now, limit], {Int64, String?})
+    end
+
     UNREAD_COUNTS = "SELECT feed_id, COUNT(*) FROM user_entries WHERE user_id = ? AND read = FALSE GROUP BY feed_id"
 
     # The user's unread rows per feed, for the sidebar (ARCHITECTURE "Typical queries").

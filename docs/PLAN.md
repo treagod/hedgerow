@@ -1046,13 +1046,192 @@ Gate: `bin/test-all`.
   "Full text" setting changes behaviour; reading text is Source Serif 4, at most 710 px wide,
   19.5 px on desktop and 18 px on the phone; axe and screenshots of every reader state.
 
-- [ ] Migration: `entries.extracted_html`, `extraction_status`, `extraction_locked_until`,
+Gate passed (2026-11-28): `bin/test-all` — SQLite 568 examples (2 min 41 s), PostgreSQL 568 examples (2 min 36 s), Playwright 695 passed (575 SQLite full matrix in 4.9 min + 120 PostgreSQL subset in 1.2 min), 86 skipped (as in 2.1), 0 failed, about 12 min in all. Phase 2.1 had 531 examples per database.
+After the review round (same day): `bin/test-all` — SQLite 581 examples (2 min 43 s), PostgreSQL 581 examples (2 min 39 s), Playwright 703 passed (582 SQLite full matrix in 5.0 min + 121 PostgreSQL subset in 1.1 min), 89 skipped (the new focus test without JavaScript), 0 failed.
+
+What was built:
+- **Data.** Migration `202611281200001` adds the five `entries` columns and `subscriptions.full_text`
+  with database defaults, so existing rows need no backfill, and the index `entries_extraction_idx`
+  (`extraction_status`, `extraction_locked_until`, `id`) for the worker's pending query, in its
+  order and without a sort.
+- **`Extraction::Pipeline`** (`src/apps/extraction/pipeline.cr`). `claim` is ADR-0007's conditional
+  update with a 2 min lease in whole milliseconds; every later write filters on that lease, so a
+  caller whose claim expired and was taken over writes nothing. The order is: `SafeHTTP.get`, which
+  asks robots.txt before every request, the entry URL and each redirect (`before_hop`; the rules are
+  cached per origin); the status; the Content-Type (HTML, XHTML or none); `Paywall.declared?`;
+  `Readability.extract`; `Sanitizer.clean`, with 200 characters of text left. One deadline covers
+  the whole run: 30 s in the worker (`Worker::DEADLINE`), 10 s in the frame and the POST
+  (`FullTextHandler::DEADLINE`).
+  - Outcomes:
+    - 401, 402 or 403, or a JSON-LD paywall: `paywalled`.
+    - robots says no to any URL on the way: `blocked`, and that URL is not requested.
+    - 429, 5xx, or a `SafeHTTP::Error` that may pass (dns, connect, tls, timeout, protocol; also an
+      unreachable robots.txt): a retry after 30 min × attempts, or later when Retry-After says so
+      (at most a day); the third one gives `failed`. A timeout inside a reader's request gives the
+      claim back without an attempt, for the worker's 30 s.
+    - An unexpected exception: logged, and a retry as above.
+    - Any other status, a non-HTML page, `extract` nil, under 200 characters after sanitizing, a
+      refused sanitize, and the `SafeHTTP::Error` kinds the same request meets again (blocked,
+      too-large, bad-url, redirects): `failed`.
+  - `paywalled` and `blocked` clear stored text; `failed` keeps text from an earlier extraction and
+    leaves the entry `ok`.
+- **Ingest.** `Row` measures the text length outside the transaction. `write` reads every
+  subscriber's `full_text` (plus `joining: "auto"` for a feed's first subscriber, whose subscription
+  is inserted after the entries) and marks a new entry `pending` when `Pipeline.wanted?`: an
+  http(s) link, and `always`, or `auto` under 1,000 characters. A changed entry that qualifies goes
+  back to `pending` with 0 attempts when `extracted_at` is null or older than 24 h; its lease is
+  left alone, so a running extraction keeps its claim.
+- **Worker.** After each tick, `extract` takes up to `BATCH` pending entries that someone has a
+  `user_entries` row for, the longest waiting first, one host at a time (the tick's host grouping,
+  now `by_host`). It claims nothing after one deadline (30 s), so a slow host delays the next tick
+  by that much at most, and a host whose page failed for now gets no further request in the pass.
+- **Reader.** `Reader::FullText.build` gives the state, label, note, links and body for the page and
+  for the frame's own answer. The reader content sits in `<turbo-frame id="full_text_<id>">`; a
+  pending entry's frame has `src` and `loading="lazy"`. `GET /entries/<id>/full-text` extracts a
+  pending entry (not for a prefetch or the service worker's precache) and answers the frame with
+  `Cache-Control: no-store`; without a `Turbo-Frame` header (no JavaScript) it redirects to a local
+  `next` instead. `POST` ("Load full text", from `none` or `failed`) sets `pending` and extracts; it
+  is throttled at 30 per 10 minutes per user and per address (ADR-0017). The GET is not throttled
+  (a lazy frame loads over GET); both extract through `Pipeline.run_for_reader`: at most 4 at once
+  per process and one per host, a request waits up to half its 10 s for its turn, then shows the
+  entry as being loaded. The state line names the state (`.app-reader-state[data-state]`) and links
+  the original in every state. `blocked` reads "Full text could not be loaded" plus "The site does
+  not allow loading it automatically." A pending entry that failed for now and waits for its retry
+  reads "Full text could not be loaded yet; Hedgerow will try again later", with no frame request
+  and no "Check again". After "Load full text" and "Check again" the focus goes to the reader's
+  heading.
+- **Setting.** A "Full text" select on `/feeds/<id>/edit`. Saving a changed value re-checks the
+  feed's 50 newest unextracted `none`/`pending` entries against every subscriber's setting
+  (`Pipeline.requalify`, marked `ponytail:`).
+- **Typography.** `reader.css` holds the `.reader-copy` rules: Source Serif 4, 19.5 px with line
+  height 1.76 from 768 px, 18 px below, headings, lists, quotes, figures, code, tables. The text
+  stays within `--reader-measure` (710 px).
+- **`resanitize`** rewrites `extracted_html` too; text the sanitizer now refuses is dropped and an
+  `ok` entry becomes `failed` (a status that changed meanwhile stays).
+- **The two 2.1 open questions.**
+  - Robots counts at most `MAX_RULES = 2,000` rules and 64 KB of patterns for Hedgerow; more
+    disallow everything and are cached like an oversized file. The cache keeps the rules of at most
+    500 origins and drops the oldest (`Marten.cache` is a memory store that never evicts).
+  - `Fetching::Discovery` parses with `Lexbor::Parser.bounded`. A page the parse refuses skips the
+    link and anchor steps, and the well-known paths are still tried.
+
+The specs:
+- `spec/apps/extraction/pipeline_spec.cr` (28 examples): every case on the gate list. Also: a
+  redirect from `a.test` to a `b.test` path that b's robots.txt closes gives `blocked`; an unreachable
+  robots.txt retries without fetching the page; a lost lease writes nothing; `requalify` works both
+  ways; the pending query uses the index on both databases (`Dialect.full_scan?` with
+  `bound: "extraction_status"`).
+- `spec/apps/reader/full_text_spec.cr` (11 examples): the lazy frame, the frame answer, the no-JS
+  redirect (and an outside `next` ignored), POST from `none` and `failed` only, 404 for another
+  user's entry, every state's label, and a server whose robots.txt and page take 6 s each, stopped
+  at 10 s and left to the worker.
+- `spec/apps/extraction/migration_spec.cr`: rolls the feeds app back to `202611251913001`, inserts
+  an entry and a subscription with raw SQL, migrates forward and checks the defaults and the index.
+- Additions to existing specs: `robots_spec` (2,000 and 2,001 rules, cached), `discovery_spec`
+  (hostile page), `resanitize_spec`, `csrf_spec`, `throttle_spec`, `feeds/handlers_spec`.
+- `e2e/fulltext.spec.ts`: 5 tests × 9 projects (the focus test with JavaScript only). Each test
+  subscribes to its own copy of `spec/fixtures/feeds/fulltext.xml`. Screenshots: `reader-full-text`,
+  `-feed-content`, `-paywalled`, `-paywalled-402`, `-failed`, `-blocked`, `-waiting`, `-loading`.
+
+Measured (release, macOS arm64, a scratch bench outside the repository): one `allowed?` call
+against star patterns (`/*z<n>`) and a 2,048-character non-ASCII path: **2,000 rules 30.7 ms**,
+37,449 rules (what fits in 512 KB) 561.7 ms. Large real sites have hundreds of rules, so 2,000 fails
+closed only for files nobody writes by hand.
+
+Proof runs, each with the change turned off and the file restored afterwards:
+- `Lexbor.new` instead of `Lexbor::Parser.bounded` in Discovery: the hostile-page example fails.
+- No rule cap: both cap examples fail.
+- The migration spec checks that the rollback removed the column and the index before it inserts.
+
+Fixed on the way: `spec/fixtures/robots.txt` now exists, so the robots example "missing robots.txt
+allows" uses `spec/fixtures/feeds` as its root. Each `shell.xml` item is now over 1,000 characters,
+so the Stage 1 e2e tests keep the "Feed content" state. Under `HEDGEROW_E2E` the server resolves no
+host names: entries of `*.example` feeds become pending now, and their extraction meets a DNS
+error at once instead of sending DNS queries (a retry; `failed` after the third, about 90 minutes).
+
+Review (2026-11-28, two reviewers; reports in `tmp/reviews/opus-sol-2.2.md` and
+`opus-astra-2.2.md`). Fixed, each with a spec that fails with the fix turned off (one proof run with
+all fixes off: 17 failures and 1 error on SQLite; the plan's no-sort check fails on PostgreSQL only,
+where SQLite's index already ends in the rowid; the focus test fails in all 7 scripted projects):
+- The frame GET was not bounded: the per-process reader limit above.
+- The robots cache grew without bound: 64 KB of patterns per origin, 500 origins.
+- The worker extracted entries nobody can read (the part of a new feed's first document no
+  subscriber got): it now needs a `user_entries` row; a reader who opens one still gets it.
+- One slow host held up feed fetching: the extraction pass is time-boxed, and a host that failed for
+  now gets no more requests in that pass.
+- robots.txt was asked for the entry URL and the final URL only: now before every hop.
+- An ingest re-pended an entry already pending and reset its attempts and wait: it leaves those.
+- The 200-character rule ran before sanitizing (`<math>` text counted): now after it.
+- An unexpected exception left the claim to expire and fetched again every 2 minutes: it counts as
+  an attempt.
+- `resanitize` could overwrite a status that changed while it ran.
+- A reader's 10 s timeout used one of three attempts: it gives the claim back. The waiting state no
+  longer offers a request that would only answer the same.
+- An address SafeHTTP refuses, a redirect loop, an oversized page and a bad URL were retried for
+  90 minutes: `failed` at once. Retry-After is honoured.
+- The pending query sorted on PostgreSQL: `id` is in the index.
+- After "Load full text" the focus fell to `<body>`; the button now says it is loading
+  (`data-turbo-submits-with`, `aria-busy`); the frame uses `request.turbo_frame?`.
+- Reader tokens: `--text-reading` and `--font-mono` instead of literals.
+- The e2e test now holds the frame request and checks it was made, instead of passing when the
+  worker had already extracted.
+
+Rejected:
+- A starred row of an unsubscribed feed may still load its full text: the row keeps the entry
+  readable, and the POST is throttled and bounded like any other.
+- A cross-site GET of the frame URL: it only does what the worker would do for that entry anyway,
+  and is bounded; a lazy Turbo frame has to load over GET.
+- Microdata paywall markers: `Paywall` is Phase 2.1's, which read JSON-LD only and left Microdata to
+  the owner; ADR-0012 names schema.org without a format (open question below).
+- Counting the attempt at claim time against a crash loop: no crash seen; it would need a raw-SQL
+  claim and handling for entries stuck at three attempts. The catch-all rescue covers exceptions.
+- Unread-only and newest-first selection: an entry someone opened is read, and its frame may still
+  need the worker; oldest first keeps due retries fair.
+- A cheap text check before the paywall parse: it would open a way around ADR-0012's guard (an
+  escaped key) to save one bounded parse.
+- An age limit for re-extraction beyond 24 h: that rule is ADR-0007's.
+
+For Stage 3:
+- The reader content is the frame `full_text_<id>`; its answer (`GET /entries/<id>/full-text`,
+  `Turbo-Frame` header) is that frame alone. Offline reading should store the reader page after
+  the frame has loaded, or the frame's answer as well.
+- `.app-reader-state[data-state]` carries `none`, `ok`, `pending`, `paywalled`, `failed`, `blocked`.
+- A pending entry's reader links "Check again" (`data-turbo-prefetch="false"`), a GET that extracts;
+  a waiting one (attempts > 0, retry time ahead) has neither `src` nor the link.
+- The precache must keep sending `X-Hedgerow-Precache: 1`: the frame GET then extracts nothing.
+
+For Stage 3 and 4:
+- `Entry#reading_html` returns what a reader reads and its source (`full` or `feed`, ADR-0021's
+  `reading_source`); `.reader-copy[data-reading-source]` carries it in the page. Offline reading and
+  AI features should use it rather than pick a column.
+- `extracted_at` is the time of the last final outcome (also `failed`, `paywalled`, `blocked`), not
+  of the stored text.
+
+Open questions for the owner:
+- **Shared result.** `extracted_html` belongs to the entry, so a `never` subscriber sees full text
+  that another subscriber's `auto` or `always` caused. `never` only stops this subscription from
+  asking. A per-user view would need the state per `user_entries` row.
+- **The reader limit is per process.** With several web processes each has its own 4 slots, and a
+  host may see the worker and a reader's request at once.
+- **Slow DNS** (since 1.2): a name that takes long to resolve is not cut off by the deadline.
+- **Microdata paywall markers** (`itemprop="isAccessibleForFree"`) are not detected, only JSON-LD
+  and the status codes (open since 2.1).
+- `extracted_at` is set on every outcome, so a `failed` or `paywalled` entry is not re-extracted on a
+  content change within 24 h either.
+- A failure after an earlier success keeps the old text and shows the entry as "Full text"; the
+  reader does not say that the newest attempt failed.
+- `requalify` covers the 50 newest entries of the feed; older ones keep their state until "Load full
+  text".
+- No ADR was edited. ADR-0012 still names four labels; `blocked` uses the "could not be loaded" label
+  plus a note, which keeps that.
+
+- [x] Migration: `entries.extracted_html`, `extraction_status`, `extraction_locked_until`,
       `extraction_attempts`, `extracted_at`; `subscriptions.full_text`
-- [ ] Ingest marks entries `pending` per ADR-0012 and again on a content change (ADR-0007); the
+- [x] Ingest marks entries `pending` per ADR-0012 and again on a content change (ADR-0007); the
       worker extracts pending entries with the claim from ADR-0007, and so does the lazy frame
-- [ ] `/entries/<id>/full-text` (`GET` frame, `POST` load); reader states
-- [ ] "Full text" select on `/feeds/<id>/edit`
-- [ ] `reader.css` typography from the design system; `resanitize` covers `extracted_html`
+- [x] `/entries/<id>/full-text` (`GET` frame, `POST` load); reader states
+- [x] "Full text" select on `/feeds/<id>/edit`
+- [x] `reader.css` typography from the design system; `resanitize` covers `extracted_html`
 
 > **Prompt:** Implement Phase 2.2 of docs/PLAN.md. Read AGENTS.md, docs/ARCHITECTURE.md and
 > ADR-0007, 0009 and 0012 first. The extraction worker and the lazy frame use the same claim;

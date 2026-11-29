@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic feed for the full-text specs and e2e/fulltext.spec.ts (Phase 2.2). Item links are relative,
+     so they point at whichever fixture server serves this file. -->
+<rss version="2.0">
+  <channel>
+    <title>Hedge Layer's Almanac</title>
+    <description>Synthetic summary-only feed for the full-text reader states.</description>
+    <item>
+      <title>Laying a hedge in the old way</title>
+      <link>/fulltext/article.html</link>
+      <guid isPermaLink="false">fulltext-full</guid>
+      <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A winter course on the village hedge. The feed sends only this summary.</p>]]></description>
+    </item>
+    <item>
+      <title>Behind the paywall</title>
+      <link>/fulltext/paywalled.html</link>
+      <guid isPermaLink="false">fulltext-paywall-jsonld</guid>
+      <pubDate>Sun, 22 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A summary of an article for subscribers. The page declares it is not free.</p>]]></description>
+    </item>
+    <item>
+      <title>Subscribers only</title>
+      <link>/status/402?file=fulltext/article.html</link>
+      <guid isPermaLink="false">fulltext-paywall-status</guid>
+      <pubDate>Sat, 21 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A summary of an article whose page answers 402 Payment Required.</p>]]></description>
+    </item>
+    <item>
+      <title>A short note</title>
+      <link>/fulltext/short.html</link>
+      <guid isPermaLink="false">fulltext-short</guid>
+      <pubDate>Fri, 20 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A summary of a page with almost no text, too little to be an article.</p>]]></description>
+    </item>
+    <item>
+      <title>Not for robots</title>
+      <link>/fulltext/blocked/article.html</link>
+      <guid isPermaLink="false">fulltext-blocked</guid>
+      <pubDate>Thu, 19 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A summary of a page that the site's robots.txt closes to automatic readers.</p>]]></description>
+    </item>
+    <item>
+      <title>The whole story in the feed</title>
+      <link>/fulltext/article.html?in=feed</link>
+      <guid isPermaLink="false">fulltext-long</guid>
+      <pubDate>Wed, 18 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>This feed sends the whole article, so Hedgerow shows the feed's own text and loads nothing from the website unless the subscription says always. The text is written for the Hedgerow test suite; the places and people in it are invented.</p><p>The hedge along the lane was laid three winters ago and has closed over completely. Blackbirds nest low in it now, and the sheep that used to push through at the corner have given up trying, because the laid stems have rooted where they touch the ground.</p><p>Each spring the new shoots rise straight up from the laid stems, and by midsummer they are taller than a person. A light trim in late winter keeps the shape, and in ten or fifteen years the hedge will be ready to lay again, as it has been for centuries.</p><p>Nothing in this paragraph matters except its length: together with the others it takes the text past the thousand characters below which the default setting would load the article from its website instead of showing what the feed sent.</p><p>The last paragraph says goodbye and points to the original, which every reader state links to, whether the text came from the feed, from the website, or could not be loaded at all.</p>]]></description>
+    </item>
+    <item>
+      <title>Server trouble</title>
+      <link>/status/503</link>
+      <guid isPermaLink="false">fulltext-retry</guid>
+      <pubDate>Tue, 17 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>A summary of an article whose site answers 503: it is tried again in 30 minutes.</p>]]></description>
+    </item>
+  </channel>
+</rss>

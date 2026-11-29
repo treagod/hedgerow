@@ -1,4 +1,6 @@
 {% if entry %}
+{# `frame_only`: the answer of GET /entries/<id>/full-text, the full_text frame alone; the only |safe stays in this file (ADR-0010). #}
+{% unless entry.frame_only %}
 <div class="app-reader-inner" data-entry="{{ entry.id }}"{% unless entry.listed %} data-unlisted{% endunless %}>
   <div class="app-reader-toolbar">
     {# A link to the list in the reader frame: the list stays as it was, scrolled where it was (ADR-0003). #}
@@ -30,11 +32,25 @@
   <div class="reader-source">{% if entry.feed_url %}<a href="{{ entry.feed_url }}" data-turbo-frame="_top">{{ entry.source }}</a>{% else %}<span class="app-meta-part">{{ entry.source }}</span><span class="app-meta-part">{% translate "reader.unsubscribed" %}</span>{% endif %}</div>
   <h1 class="reader-title" id="reader-title" tabindex="-1"{% if entry.lang %} lang="{{ entry.lang }}"{% endif %}>{{ entry.title }}</h1>
   <p class="reader-byline">{% if entry.byline.author %}<span class="app-meta-part">{{ entry.byline.author }}</span>{% endif %}<time class="app-meta-part" datetime="{{ entry.byline.iso }}">{{ entry.byline.date }}</time></p>
-  <div class="reader-copy"{% if entry.lang %} lang="{{ entry.lang }}"{% endif %}>
-    {% if entry.body.content %}{{ entry.body.content|safe }}{% elsif entry.body.summary %}<p>{{ entry.body.summary }}</p>{% endif %}
-  </div>
-  {% unless entry.body.content %}<p class="app-reader-note">{% translate "reader.no_content" %}</p>{% endunless %}
+{% endunless %}
+  {# ADR-0012's states. A pending entry's frame loads itself and extracts inside that request (ADR-0007); without JavaScript, or when the claim was lost, the reload link does the same and comes back here. #}
+  <turbo-frame id="{{ entry.full_text.frame_id }}" class="app-full-text"{% if entry.full_text.src %} src="{{ entry.full_text.src }}" loading="lazy"{% endif %}>
+    <p class="app-reader-state" data-state="{{ entry.full_text.state }}"><span class="app-reader-state-label">{% translate entry.full_text.label %}</span>{% if entry.full_text.blocked %} <span>{% translate "reader.full_text.blocked" %}</span>{% endif %}{% if entry.full_text.url %} <a href="{{ entry.full_text.url }}" target="_blank" rel="noopener noreferrer">{% translate "reader.original" %}</a>{% endif %}</p>
+    <div class="reader-copy" data-reading-source="{{ entry.full_text.body.source }}"{% if entry.lang %} lang="{{ entry.lang }}"{% endif %}>
+      {% if entry.full_text.body.content %}{{ entry.full_text.body.content|safe }}{% elsif entry.full_text.body.summary %}<p>{{ entry.full_text.body.summary }}</p>{% endif %}
+    </div>
+    {% unless entry.full_text.body.content %}<p class="app-reader-note">{% translate "reader.no_content" %}</p>{% endunless %}
+    {% if entry.full_text.reload %}<p class="app-reader-note"><a id="reader-full-text-reload" href="{{ entry.full_text.reload }}" data-turbo-prefetch="false">{% translate "reader.full_text.reload" %}</a></p>{% endif %}
+    {% if entry.full_text.load %}
+    <form method="post" action="{{ entry.full_text.load }}" class="app-full-text-load" data-turbo-frame="article_reader">
+      {% csrf_input %}<input type="hidden" name="next" value="{{ entry.full_text.here }}">
+      <button type="submit" class="button button-secondary" data-turbo-submits-with="{% translate "reader.full_text.loading" %}">{% translate "reader.full_text.load" %}</button>
+    </form>
+    {% endif %}
+  </turbo-frame>
+{% unless entry.frame_only %}
 </div>
+{% endunless %}
 {% else %}
 <div class="app-reader-empty"><p>{% translate "reader.choose" %}</p></div>
 {% endif %}

@@ -32,6 +32,14 @@
       </select>
       {% if schema.folder_id.errored? %}<p class="app-field-error" id="folder_id-error">{% for error in schema.folder_id.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
     </div>
+    <div class="app-field">
+      <label for="full_text">{% translate "feeds.edit.full_text" %}</label>
+      <select id="full_text" name="full_text"{% if schema.full_text.errored? %} aria-invalid="true" aria-describedby="full_text-error"{% else %} aria-describedby="full_text-hint"{% endif %}>
+        {% for mode in full_text_modes %}<option value="{{ mode.value }}"{% if mode.value == full_text %} selected{% endif %}>{% translate mode.label %}</option>{% endfor %}
+      </select>
+      <p class="app-field-hint" id="full_text-hint">{% translate "feeds.edit.full_text_hint" %}</p>
+      {% if schema.full_text.errored? %}<p class="app-field-error" id="full_text-error">{% for error in schema.full_text.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
+    </div>
     <button type="submit" class="button button-secondary">{% translate "feeds.edit.save" %}</button>
   </form>
 </section>
