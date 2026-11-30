@@ -48,6 +48,42 @@ describe Extraction::Paywall do
     Extraction::Paywall.declared?(page(%({"isAccessibleForFree": [true]}))).should be_false
   end
 
+  it "reads Microdata: a meta's content or an element's text, false in any case, true not" do
+    article = ->(property : String) { %(<html><body><article itemscope itemtype="https://schema.org/NewsArticle">#{property}<p>Article text.</p></article></body></html>) }
+    Extraction::Paywall.declared?(article.call(%(<meta itemprop="isAccessibleForFree" content="false">))).should be_true
+    Extraction::Paywall.declared?(article.call(%(<meta itemprop="isAccessibleForFree" content=" FALSE ">))).should be_true
+    Extraction::Paywall.declared?(article.call(%(<span itemprop="isAccessibleForFree">False</span>))).should be_true
+    Extraction::Paywall.declared?(article.call(%(<link itemprop="isAccessibleForFree" href="https://schema.org/False">))).should be_true
+    Extraction::Paywall.declared?(article.call(%(<meta itemprop="headline isAccessibleForFree" content="false">))).should be_true
+    Extraction::Paywall.declared?(article.call(%(<meta itemprop="isAccessibleForFree" content="true">))).should be_false
+    Extraction::Paywall.declared?(article.call(%(<span itemprop="isAccessibleForFree">True</span>))).should be_false
+  end
+
+  it "reads RDFa, with or without a vocabulary prefix" do
+    rdfa = ->(property : String) { %(<html><body><article vocab="https://schema.org/" typeof="NewsArticle">#{property}<p>Article text.</p></article></body></html>) }
+    Extraction::Paywall.declared?(rdfa.call(%(<meta property="isAccessibleForFree" content="False">))).should be_true
+    Extraction::Paywall.declared?(rdfa.call(%(<span property="schema:isAccessibleForFree">false</span>))).should be_true
+    Extraction::Paywall.declared?(rdfa.call(%(<meta property="https://schema.org/isAccessibleForFree" content="false">))).should be_true
+    Extraction::Paywall.declared?(rdfa.call(%(<meta property="isAccessibleForFree" content="true">))).should be_false
+  end
+
+  it "reads the property inside any itemscope, as in JSON-LD, but not another property's false" do
+    nested = %(<html><body><article itemscope itemtype="https://schema.org/NewsArticle"><p>Article text.</p>) +
+             %(<div itemprop="hasPart" itemscope itemtype="https://schema.org/WebPageElement">) +
+             %(<meta itemprop="isAccessibleForFree" content="false"><meta itemprop="cssSelector" content=".paywall"></div></article></body></html>)
+    Extraction::Paywall.declared?(nested).should be_true
+    unrelated = %(<html><body><article itemscope itemtype="https://schema.org/NewsArticle"><meta itemprop="isAccessibleForFree" content="true">) +
+                %(<p>Article text.</p><div itemscope itemtype="https://schema.org/Product"><meta itemprop="isFamilyFriendly" content="false">) +
+                %(<span itemprop="name">false</span></div></article></body></html>)
+    Extraction::Paywall.declared?(unrelated).should be_false
+  end
+
+  it "does not read a page that only mentions the word" do
+    page = %(<html><body><p>Publishers set isAccessibleForFree to false for paywalled articles.</p>) +
+           %(<p class="isAccessibleForFree" title="isAccessibleForFree">false</p><pre>itemprop="isAccessibleForFree" content="false"</pre></body></html>)
+    Extraction::Paywall.declared?(page).should be_false
+  end
+
   it "survives JSON-LD nested too deep to parse, and HTML nested too deep for lexbor" do
     Extraction::Paywall.declared?(page("[" * 100_000 + "]" * 100_000)).should be_false
     Extraction::Paywall.declared?(page(%({"isAccessibleForFree": false})) + "<div>" * 100_000).should be_false

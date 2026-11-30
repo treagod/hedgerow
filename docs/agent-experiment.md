@@ -991,3 +991,24 @@ code: `before_hop` in `SafeHTTP.get`, `Robots::MAX_RULE_BYTES` and `MAX_ORIGINS`
 - **No walk-through.** This is the first phase with a new reader UI that went to review without
   the owner clicking through it. The build report's `bin/dev` recipe is still worth running before
   the commit.
+
+### Owner's answers after the commit (Claude Opus 5.5, same session)
+
+*(verified: transcript `af472420`, gate log)*
+- Phase 2.2 was committed as `e33f5d3` on 2026-11-29 with five decisions open. The owner answered
+  them in one message at 07:43 CET on 2026-11-30, from a prompt the coordinator drafted with a
+  recommendation per point. Report at 08:05 CET; 34,996 output tokens in 32 responses.
+- Changed:
+  - Paywall markers are read in JSON-LD, Microdata and RDFa, in the same bounded parse; ADR-0012
+    has a "Corrected 2026-11-29" line.
+  - A subscriber whose setting is `never` sees the feed content and no lazy frame; "Load full text"
+    shows stored text without fetching again. Nothing is stored per user.
+  - "Load full text" no longer starts the extractor for an entry that is not pending.
+- Recorded in the gate record only: a failed re-extraction keeps the old text, the setting change
+  re-checks the 50 newest entries, `blocked` keeps the "could not be loaded" label.
+- New specs fail on the old code, except the false-positive guard ("a page that only mentions the
+  word"), which passes there by design.
+- Gate: 586 + 586 examples, Playwright 582 + 121 passed, 89 skipped; only `docs/PLAN.md` changed
+  after the run.
+- Opus noted one limit itself: with JavaScript, the URL keeps no `full_text=1`, so a reload shows the
+  feed content again.

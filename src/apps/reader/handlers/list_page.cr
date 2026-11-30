@@ -164,13 +164,18 @@ module Reader
         lang:        feed.language.try { |lang| lang if lang.matches?(LANGUAGE) },
         byline:      {author: entry.author.presence, date: Hedgerow::Dates.absolute(row.published_at!, zone), iso: row.published_at!.to_rfc3339},
         frame_only:  false,
-        full_text:   FullText.build(entry, request.full_path, lazy: true),
+        full_text:   FullText.build(entry, request.full_path, lazy: true, feed_only: feed_only?(subscription)),
         nav:         {
           next:     scope.next_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },
           previous: scope.previous_query(row).first.try { |other| scope.entry_url(other.entry_id!.as(Int)) },
           back:     scope.url,
         },
       }
+    end
+
+    # The reader's own `never` (ADR-0012), unless "Load full text" brought them here (`full_text=1`).
+    private def feed_only?(subscription : Feeds::Subscription?) : Bool
+      subscription.try(&.full_text) == "never" && request.query_params["full_text"]? != "1"
     end
 
     private def title(entry : Feeds::Entry) : String

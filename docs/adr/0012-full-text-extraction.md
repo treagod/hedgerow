@@ -2,6 +2,10 @@
 
 Status: Accepted (2026-11-13). Based on the spike in `docs/spike-readability.md`: GO.
 
+Corrected 2026-11-29 (Phase 2.2 review, owner's decision): a page declares `isAccessibleForFree`
+false in any of three formats, and each one counts: JSON-LD, Microdata
+(`itemprop="isAccessibleForFree"`) and RDFa (`property="isAccessibleForFree"`).
+
 ## Context
 Many feeds carry only a summary. The spike ran three extractors over 29 real articles. Our lexbor
 port of Mozilla Readability's algorithm returned the full text for all 25 fetched, non-paywalled

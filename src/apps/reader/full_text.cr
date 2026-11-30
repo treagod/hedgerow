@@ -12,15 +12,16 @@ module Reader
     # *here* is the page the reader is on (where the forms and the no-JS reload go back to). *lazy*:
     # a pending entry's frame loads itself (the page); its own answer never does again. A pending
     # entry that failed for now and waits for its retry says so, without a frame or link that could
-    # only answer the same (ADR-0007: 30 min × attempts).
-    def self.build(entry : Feeds::Entry, here : String, lazy : Bool, now : Time = Time.utc)
+    # only answer the same (ADR-0007: 30 min × attempts). *feed_only* (the reader's own `never`):
+    # the feed's content and "Load full text", whatever the shared entry holds.
+    def self.build(entry : Feeds::Entry, here : String, lazy : Bool, feed_only : Bool = false, now : Time = Time.utc)
       id = entry.id!
-      status = entry.extraction_status!
+      status = feed_only ? "none" : entry.extraction_status!
       waiting = status == "pending" && entry.extraction_attempts!.to_i > 0 && entry.extraction_locked_until!.to_utc > now
       loading = status == "pending" && !waiting
       url = entry.url.try { |u| u if u.matches?(%r{\Ahttps?://}i) }
       frame = "#{Marten.routes.reverse("entries:full_text", id: id)}?next=#{URI.encode_www_form(here)}"
-      html, source = entry.reading_html
+      html, source = entry.reading_html(feed_only)
       {
         frame_id: "full_text_#{id}",
         state:    status,

@@ -146,6 +146,53 @@ describe Reader::FullTextHandler do
     end
   end
 
+  it "shows a never subscriber the feed's content and stored text only after Load full text, fetching nothing" do
+    SpecFeeds.with_fixtures do |server|
+      feed = SpecFeeds.feed(server.url("/feeds/fulltext.xml"))
+      auto_user = SpecAccounts.create_user("auto@example.test")
+      never_user = SpecAccounts.create_user("never@example.test")
+      SpecFeeds.subscribe(auto_user, feed)
+      SpecFeeds.subscribe(never_user, feed, full_text: "never")
+      stored = SpecFeeds.entry(feed, "stored", url: server.url("/fulltext/article.html"), extraction_status: "ok",
+        extracted_html: "<p>#{ARTICLE}, stored once for both.</p>", content_html: "<p>The feed's summary.</p>")
+      pending = SpecFeeds.entry(feed, "pending", url: server.url("/fulltext/article.html?pending"), extraction_status: "pending",
+        content_html: "<p>The feed's summary.</p>")
+      [auto_user, never_user].each { |user| [stored, pending].each { |e| SpecFeeds.user_entry(user, e) } }
+      auto_reader = Browser.new.sign_in_as(auto_user)
+      never_reader = Browser.new.sign_in_as(never_user)
+
+      auto_reader.get("/all/entries/#{stored.id}").content.should contain ARTICLE
+      auto_reader.get("/all/entries/#{pending.id}").content.should contain %(src="/entries/#{pending.id}/full-text?)
+
+      # The same entries for the never subscriber: the feed's content, no frame request, the button.
+      page = never_reader.get("/all/entries/#{stored.id}").content
+      page.should_not contain ARTICLE
+      page.should contain "The feed's summary."
+      page.should contain %(<p class="app-reader-state" data-state="none"><span class="app-reader-state-label">Feed content</span>)
+      page.should contain %(<div class="reader-copy" data-reading-source="feed">)
+      page.should contain %(<form method="post" action="/entries/#{stored.id}/full-text" class="app-full-text-load")
+      page = never_reader.get("/all/entries/#{pending.id}").content
+      page.should_not contain %(src="/entries/#{pending.id}/full-text)
+      page.should_not contain "Check again"
+      page.should contain "Load full text"
+
+      # Load full text: the stored text, without fetching it again.
+      response = never_reader.post("/entries/#{stored.id}/full-text", {"next" => "/all/entries/#{stored.id}?show=all"})
+      response.status.should eq 302
+      response.headers["Location"].should eq "/all/entries/#{stored.id}?show=all&full_text=1"
+      page = never_reader.get(response.headers["Location"]).content
+      page.should contain ARTICLE
+      page.should contain %(<div class="reader-copy" data-reading-source="full">)
+      page.should_not contain "Load full text"
+      server.request_count("/fulltext/article.html").should eq 0
+      status(stored).should eq "ok"
+
+      # The auto subscriber is sent back unchanged.
+      auto_reader.post("/entries/#{stored.id}/full-text", {"next" => "/all/entries/#{stored.id}"})
+        .headers["Location"].should eq "/all/entries/#{stored.id}"
+    end
+  end
+
   it "answers 404 for an entry of another user" do
     SpecFeeds.with_fixtures do |server|
       _, entry = reader(server, "/fulltext/article.html")

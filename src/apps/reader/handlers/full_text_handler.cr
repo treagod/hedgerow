@@ -2,7 +2,9 @@ module Reader
   # `/entries/<entry id>/full-text` (ADR-0012). GET is the reader's lazy frame: it extracts a pending
   # entry inside the request, under the claim the worker uses too (ADR-0007), and answers the frame;
   # without a frame (no JavaScript, the reload link) it goes back to `next`. POST is "Load full
-  # text": it makes the entry pending, extracts it the same way and redirects back. Both share one
+  # text": it makes the entry pending, extracts it the same way and redirects back; for a reader
+  # whose subscription says `never`, to `next` with `full_text=1`, which shows the stored text
+  # (fetched only when there is none). Both share one
   # 10 s deadline for robots.txt and the page (ADR-0009), and both extract only while this process
   # has a reader slot free for the host (`Pipeline.run_for_reader`). A prefetch or a precache
   # extracts nothing (Stage 3). The entry is the signed-in user's or 404.
@@ -32,12 +34,16 @@ module Reader
     def post
       row = own_row
       entry = row.entry!
-      if entry.url.try(&.matches?(Extraction::Pipeline::HTTP))
-        Feeds::Entry.filter(pk: entry.pk, extraction_status__in: %w(none failed))
-          .update(extraction_status: "pending", extraction_attempts: 0, extraction_locked_until: Feeds::Feed::EPOCH)
-      end
-      extract(entry)
-      redirect(back_or(default_path(row)))
+      pended = entry.url.try(&.matches?(Extraction::Pipeline::HTTP)) &&
+               Feeds::Entry.filter(pk: entry.pk, extraction_status__in: %w(none failed))
+                 .update(extraction_status: "pending", extraction_attempts: 0, extraction_locked_until: Feeds::Feed::EPOCH) == 1
+      extract(entry) if pended || entry.extraction_status == "pending" # stored text: nothing to fetch
+      back = back_or(default_path(row))
+      return redirect(back) unless user.subscriptions.filter(feed_id: row.feed_id, full_text: "never").exists?
+
+      uri = URI.parse(back)
+      uri.query_params = uri.query_params.tap { |query| query["full_text"] = "1" }
+      redirect(uri.to_s)
     end
 
     private def own_row : Feeds::UserEntry

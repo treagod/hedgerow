@@ -194,6 +194,21 @@ test("the subscription's Full text setting changes what is loaded", async ({ bro
   await open(page, feed, title);
   await settle(page, "ok");
   await expect(copy(page)).toContainText(ARTICLE);
+
+  // `never` is this reader's own: the stored text stays, but they see the feed's content until they
+  // ask for it (owner's decision, 2026-11-29).
+  await page.goto(`/feeds/${feed}/edit`);
+  await page.getByLabel("Full text").selectOption("never");
+  await page.getByRole("button", { name: "Save" }).first().click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await open(page, feed, title);
+  await expect(state(page)).toHaveAttribute("data-state", "none");
+  await expect(copy(page)).toContainText("This feed sends the whole article");
+  await expect(copy(page)).not.toContainText(ARTICLE);
+  await expect(page.locator("turbo-frame.app-full-text[src]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Load full text" }).click();
+  await expect(label(page)).toHaveText(LABELS.ok);
+  await expect(copy(page)).toContainText(ARTICLE);
   done();
   await context.close();
 });

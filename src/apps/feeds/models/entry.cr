@@ -34,9 +34,10 @@ module Feeds
 
     # What a reader reads (ADR-0012) and where it comes from (`full` or `feed`, ADR-0021's
     # `reading_source`): the stored full text while it is shown (`ok`, or `pending` until a new one
-    # replaces it), else the feed's own content. The reader, offline reading and AI features share it.
-    def reading_html : {String?, String}
-      if extraction_status.in?("ok", "pending") && (text = extracted_html.presence)
+    # replaces it), else the feed's own content. *feed_only*: the reader's subscription says `never`
+    # and they did not ask for the full text. The reader, offline reading and AI features share it.
+    def reading_html(feed_only : Bool = false) : {String?, String}
+      if !feed_only && extraction_status.in?("ok", "pending") && (text = extracted_html.presence)
         {text, "full"}
       else
         {content_html.presence, "feed"}

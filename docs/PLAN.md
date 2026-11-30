@@ -1048,6 +1048,7 @@ Gate: `bin/test-all`.
 
 Gate passed (2026-11-28): `bin/test-all` — SQLite 568 examples (2 min 41 s), PostgreSQL 568 examples (2 min 36 s), Playwright 695 passed (575 SQLite full matrix in 4.9 min + 120 PostgreSQL subset in 1.2 min), 86 skipped (as in 2.1), 0 failed, about 12 min in all. Phase 2.1 had 531 examples per database.
 After the review round (same day): `bin/test-all` — SQLite 581 examples (2 min 43 s), PostgreSQL 581 examples (2 min 39 s), Playwright 703 passed (582 SQLite full matrix in 5.0 min + 121 PostgreSQL subset in 1.1 min), 89 skipped (the new focus test without JavaScript), 0 failed.
+After the owner's answers (2026-11-29, run 2026-11-30): `bin/test-all` — SQLite 586 examples (2 min 44 s), PostgreSQL 586 examples (2 min 43 s), Playwright 703 passed (582 + 121), 89 skipped, 0 failed.
 
 What was built:
 - **Data.** Migration `202611281200001` adds the five `entries` columns and `subscriptions.full_text`
@@ -1063,7 +1064,8 @@ What was built:
   the whole run: 30 s in the worker (`Worker::DEADLINE`), 10 s in the frame and the POST
   (`FullTextHandler::DEADLINE`).
   - Outcomes:
-    - 401, 402 or 403, or a JSON-LD paywall: `paywalled`.
+    - 401, 402 or 403, or a paywall declared in JSON-LD, Microdata or RDFa (from 2026-11-29):
+      `paywalled`.
     - robots says no to any URL on the way: `blocked`, and that URL is not requested.
     - 429, 5xx, or a `SafeHTTP::Error` that may pass (dns, connect, tls, timeout, protocol; also an
       unreachable robots.txt): a retry after 30 min × attempts, or later when Retry-After says so
@@ -1099,7 +1101,10 @@ What was built:
   not allow loading it automatically." A pending entry that failed for now and waits for its retry
   reads "Full text could not be loaded yet; Hedgerow will try again later", with no frame request
   and no "Check again". After "Load full text" and "Check again" the focus goes to the reader's
-  heading.
+  heading. A reader whose own subscription says `never` sees the feed's content as "Feed content",
+  with no frame request and with "Load full text", whatever the shared entry holds; the button then
+  redirects to the page with `full_text=1`, which shows the stored text (fetched only when there is
+  none). Nothing about this is stored per user.
 - **Setting.** A "Full text" select on `/feeds/<id>/edit`. Saving a changed value re-checks the
   feed's 50 newest unextracted `none`/`pending` entries against every subscriber's setting
   (`Pipeline.requalify`, marked `ponytail:`).
@@ -1121,16 +1126,18 @@ The specs:
   robots.txt retries without fetching the page; a lost lease writes nothing; `requalify` works both
   ways; the pending query uses the index on both databases (`Dialect.full_scan?` with
   `bound: "extraction_status"`).
-- `spec/apps/reader/full_text_spec.cr` (11 examples): the lazy frame, the frame answer, the no-JS
+- `spec/apps/reader/full_text_spec.cr` (12 examples): the lazy frame, the frame answer, the no-JS
   redirect (and an outside `next` ignored), POST from `none` and `failed` only, 404 for another
-  user's entry, every state's label, and a server whose robots.txt and page take 6 s each, stopped
-  at 10 s and left to the worker.
+  user's entry, every state's label, a server whose robots.txt and page take 6 s each, stopped
+  at 10 s and left to the worker, and two subscribers of one feed, `auto` and `never`.
 - `spec/apps/extraction/migration_spec.cr`: rolls the feeds app back to `202611251913001`, inserts
   an entry and a subscription with raw SQL, migrates forward and checks the defaults and the index.
 - Additions to existing specs: `robots_spec` (2,000 and 2,001 rules, cached), `discovery_spec`
-  (hostile page), `resanitize_spec`, `csrf_spec`, `throttle_spec`, `feeds/handlers_spec`.
+  (hostile page), `resanitize_spec`, `csrf_spec`, `throttle_spec`, `feeds/handlers_spec`,
+  `paywall_spec` (Microdata, RDFa, an unrelated itemscope, a page that only mentions the word).
 - `e2e/fulltext.spec.ts`: 5 tests × 9 projects (the focus test with JavaScript only). Each test
-  subscribes to its own copy of `spec/fixtures/feeds/fulltext.xml`. Screenshots: `reader-full-text`,
+  subscribes to its own copy of `spec/fixtures/feeds/fulltext.xml`. The setting test goes `auto`,
+  `always`, then `never` and "Load full text". Screenshots: `reader-full-text`,
   `-feed-content`, `-paywalled`, `-paywalled-402`, `-failed`, `-blocked`, `-waiting`, `-loading`.
 
 Measured (release, macOS arm64, a scratch bench outside the repository): one `allowed?` call
@@ -1142,6 +1149,9 @@ Proof runs, each with the change turned off and the file restored afterwards:
 - `Lexbor.new` instead of `Lexbor::Parser.bounded` in Discovery: the hostile-page example fails.
 - No rule cap: both cap examples fail.
 - The migration spec checks that the rollback removed the column and the index before it inserts.
+- The owner's answers (2026-11-29), with Microdata/RDFa and the `never` view turned off: the
+  Microdata, RDFa and itemscope examples and the two-subscriber example fail. The example "a page
+  that only mentions the word" passes there too: it guards the new code against false positives.
 
 Fixed on the way: `spec/fixtures/robots.txt` now exists, so the robots example "missing robots.txt
 allows" uses `spec/fixtures/feeds` as its root. Each `shell.xml` item is now over 1,000 characters,
@@ -1182,7 +1192,7 @@ Rejected:
 - A cross-site GET of the frame URL: it only does what the worker would do for that entry anyway,
   and is bounded; a lazy Turbo frame has to load over GET.
 - Microdata paywall markers: `Paywall` is Phase 2.1's, which read JSON-LD only and left Microdata to
-  the owner; ADR-0012 names schema.org without a format (open question below).
+  the owner. The owner answered on 2026-11-29: added (below).
 - Counting the attempt at claim time against a crash loop: no crash seen; it would need a raw-SQL
   claim and handling for entries stuck at three attempts. The catch-all rescue covers exceptions.
 - Unread-only and newest-first selection: an entry someone opened is read, and its frame may still
@@ -1201,29 +1211,35 @@ For Stage 3:
 - The precache must keep sending `X-Hedgerow-Precache: 1`: the frame GET then extracts nothing.
 
 For Stage 3 and 4:
-- `Entry#reading_html` returns what a reader reads and its source (`full` or `feed`, ADR-0021's
-  `reading_source`); `.reader-copy[data-reading-source]` carries it in the page. Offline reading and
-  AI features should use it rather than pick a column.
+- `Entry#reading_html(feed_only)` returns what a reader reads and its source (`full` or `feed`,
+  ADR-0021's `reading_source`); `.reader-copy[data-reading-source]` carries it in the page. Offline
+  reading and AI features should use it rather than pick a column, with `feed_only` true for a
+  reader whose subscription says `never` (`ListPage#feed_only?`).
 - `extracted_at` is the time of the last final outcome (also `failed`, `paywalled`, `blocked`), not
   of the stored text.
 
 Open questions for the owner:
-- **Shared result.** `extracted_html` belongs to the entry, so a `never` subscriber sees full text
-  that another subscriber's `auto` or `always` caused. `never` only stops this subscription from
-  asking. A per-user view would need the state per `user_entries` row.
 - **The reader limit is per process.** With several web processes each has its own 4 slots, and a
   host may see the worker and a reader's request at once.
-- **Slow DNS** (since 1.2): a name that takes long to resolve is not cut off by the deadline.
-- **Microdata paywall markers** (`itemprop="isAccessibleForFree"`) are not detected, only JSON-LD
-  and the status codes (open since 2.1).
+- **Slow DNS** (since 1.2, Sol L8): a name that takes long to resolve is not cut off by the deadline.
 - `extracted_at` is set on every outcome, so a `failed` or `paywalled` entry is not re-extracted on a
   content change within 24 h either.
-- A failure after an earlier success keeps the old text and shows the entry as "Full text"; the
-  reader does not say that the newest attempt failed.
-- `requalify` covers the 50 newest entries of the feed; older ones keep their state until "Load full
-  text".
-- No ADR was edited. ADR-0012 still names four labels; `blocked` uses the "could not be loaded" label
-  plus a note, which keeps that.
+
+Answered by the owner (2026-11-29):
+- **Microdata paywall markers** (Sol L6): added. A page is paywalled when it declares schema.org
+  `isAccessibleForFree` false in JSON-LD, Microdata (`itemprop`, the `content`, a `<link>`'s `href`
+  or the text) or RDFa (`property`, with or without a vocabulary prefix), case-insensitive, anywhere
+  in the page, from the one bounded parse `Paywall` already did. ADR-0012 carries a "Corrected
+  2026-11-29" line naming the three formats.
+- **Shared result.** The storage stays shared; the reader honours its own setting. A `never`
+  subscriber sees the feed's content, no lazy frame is requested, and "Load full text" shows the
+  stored text without fetching again (see Reader above). No per-user extraction state.
+- **A failed re-extraction keeps the old text**, and the entry stays "Full text": the stored text is
+  still the page's last good version. No UI change.
+- **`requalify` covers the 50 newest entries** (the `ponytail:` comment stays); older entries can
+  still be loaded with "Load full text".
+- **`blocked`** keeps the "could not be loaded" label plus the robots note, which keeps ADR-0012's
+  four labels.
 
 - [x] Migration: `entries.extracted_html`, `extraction_status`, `extraction_locked_until`,
       `extraction_attempts`, `extracted_at`; `subscriptions.full_text`

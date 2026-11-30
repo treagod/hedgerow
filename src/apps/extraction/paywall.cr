@@ -2,9 +2,9 @@ require "json"
 require "lexbor"
 
 module Extraction
-  # A page that declares itself not free (ADR-0012): schema.org `isAccessibleForFree` false in its
-  # JSON-LD, anywhere (the article, an `@graph`, a `hasPart`). Such a page shows no extracted text,
-  # even when its HTML holds the article.
+  # A page that declares itself not free (ADR-0012): schema.org `isAccessibleForFree` false anywhere
+  # in its JSON-LD (the article, an `@graph`, a `hasPart`), its Microdata (`itemprop`) or its RDFa
+  # (`property`). Such a page shows no extracted text, even when its HTML holds the article.
   module Paywall
     # The declaration in JSON-LD that is not valid JSON (a trailing comma, a CDATA wrapper, comments).
     CLOSED_TEXT = /"isAccessibleForFree"\s*+:\s*+\[?\s*+(?:false|"(?:https?:\/\/schema\.org\/)?false")/i
@@ -21,6 +21,11 @@ module Extraction
         rescue JSON::ParseException
           CLOSED_TEXT.matches?(json.scrub) # Regex raises on invalid UTF-8
         end
+      end || doc.css("[itemprop*=isAccessibleForFree], [property*=isAccessibleForFree]").any? do |node|
+        # A token may carry a vocabulary: `schema:isAccessibleForFree`, `https://schema.org/isAccessibleForFree`.
+        names = "#{node["itemprop"]?} #{node["property"]?}".split
+        next false unless names.any? { |name| name.split(/[\/:#]/).last == "isAccessibleForFree" }
+        [node["content"]?, node["href"]?, node.inner_text].any? { |value| value && false?(JSON::Any.new(value)) }
       end
     rescue Lexbor::LibError
       false
