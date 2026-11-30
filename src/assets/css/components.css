@@ -258,6 +258,25 @@
   @media (hover: hover) {
     :is(.app-list-actions, .app-reader-actions) .icon-button:hover::after { opacity: 1; visibility: visible; transition-delay: .4s; }
   }
+  /* The tooltip has a box only while it shows: Chrome on Android paints a link's tap highlight over the
+     boxes of its positioned descendants too, so even an invisible tooltip showed as a second highlight.
+     The button holds `--app-tooltip` at `none` through the hover delay (an animation on the pseudo-
+     element itself would end with its box), the tooltip fades in once it has a box, and it fades out
+     only without a touch screen. Browsers without discrete transitions keep the rules above. */
+  @supports (transition-behavior: allow-discrete) {
+    :is(.app-list-actions, .app-reader-actions) .icon-button::after { display: var(--app-tooltip, none); transition: none; animation: app-tooltip-in var(--transition-fast); }
+    :is(.app-list-actions, .app-reader-actions) .icon-button:focus-visible { --app-tooltip: block; }
+    @media (hover: hover) {
+      :is(.app-list-actions, .app-reader-actions) .icon-button:hover { --app-tooltip: block; animation: app-tooltip-wait 1ms .4s backwards; }
+    }
+    @media not (any-pointer: coarse) {
+      :is(.app-list-actions, .app-reader-actions) .icon-button::after {
+        transition: opacity var(--transition-fast), visibility var(--transition-fast), display var(--transition-fast) allow-discrete;
+      }
+    }
+    @keyframes app-tooltip-wait { from, to { --app-tooltip: none; } }
+    @keyframes app-tooltip-in { from { opacity: 0; } }
+  }
   .app-action-error { margin: 0 0 var(--space-6); color: var(--color-danger); font-size: var(--text-sm); text-align: right; }
   /* A block: once the next page has loaded, the frame holds its cards. */
   .app-list-more { display: block; }

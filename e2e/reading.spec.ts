@@ -137,23 +137,38 @@ test("the list header's and the reader's icon buttons show their label as a tool
   const tip = (selector: string) =>
     page.locator(selector).evaluate((el) => {
       const after = getComputedStyle(el, "::after");
-      return { text: after.content, shown: after.content !== "none" && after.visibility === "visible" && after.opacity === "1" };
+      return { text: after.content, shown: after.content !== "none" && after.display !== "none" && after.visibility === "visible" && after.opacity === "1" };
     });
   // The key is part of the tooltip only where the keys work.
   const star = scripted(testInfo) ? '"Star · s"' : '"Star"';
 
   await expect.poll(() => tip("#reader-star")).toEqual({ text: star, shown: false });
+  // During the hover delay the tooltip has no box yet (a touch on a hover device would highlight it).
+  const display = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el, "::after").display);
   await page.locator("#reader-star").hover();
+  expect(await display("#reader-star")).toBe("none");
   await expect.poll(() => tip("#reader-star")).toEqual({ text: star, shown: true });
   await page.locator(".app-list-actions button[popovertarget]").hover();
   await expect.poll(() => tip(".app-list-actions button[popovertarget]")).toEqual({ text: '"Mark all read"', shown: true });
   expect((await tip("#reader-star")).shown).toBe(false);
 
-  // Keyboard focus shows it at once.
+  // Keyboard focus shows it at once. Without a touch screen it fades out on blur.
   await page.locator("#reader-read").focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect.poll(() => tip("#reader-read")).toMatchObject({ shown: true });
+  const blurred = await page.locator("#reader-read").evaluate((el) => {
+    (el as HTMLElement).blur();
+    return getComputedStyle(el, "::after").display;
+  });
+  expect(blurred).toBe("block");
+
+  // With reduced motion the delay stays, and still without a box.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(0, 0);
+  await page.locator(".app-list-actions button[popovertarget]").hover();
+  expect(await display(".app-list-actions button[popovertarget]")).toBe("none");
+  await expect.poll(() => tip(".app-list-actions button[popovertarget]")).toEqual({ text: '"Mark all read"', shown: true });
   done();
   await context.close();
 });
@@ -351,8 +366,19 @@ test("the reader's previous and next links follow the list's order, shown on the
     return;
   }
   await expect(page.getByRole("link", { name: "Previous article" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Next article" }).click();
+  // Idle, a toolbar link is the one 40 px box of its button and its tooltip has no box: Chrome on
+  // Android highlights a tapped link over the boxes of its positioned descendants as well, so a
+  // hidden but laid-out tooltip showed as a second highlight below the toolbar.
+  const idleToolbar = async () => {
+    const boxes = await page.locator(".app-reader-actions .icon-button").evaluateAll((buttons) =>
+      buttons.map((el) => ({ rects: [...el.getClientRects()].map((r) => [r.width, r.height]), tooltip: getComputedStyle(el, "::after").display })));
+    expect(boxes.length).toBeGreaterThanOrEqual(3);
+    for (const box of boxes) expect(box).toEqual({ rects: [[40, 40]], tooltip: "none" });
+  };
+  await idleToolbar();
+  await page.getByRole("link", { name: "Next article" }).tap();
   await expect(heading(page, SECOND)).toBeVisible();
+  await idleToolbar(); // the toolbar the tap brought in, too
   await page.getByRole("link", { name: "Previous article" }).click();
   await expect(heading(page, FIRST)).toBeVisible();
   await expect(page).toHaveURL(/\/all\/entries\/\d+$/);
@@ -364,6 +390,18 @@ test("the reader's previous and next links follow the list's order, shown on the
     await expect(heading(page, SECOND)).toBeVisible();
     await expect(page.locator("#reader-next")).toBeFocused();
     expect(await focusVisible(page, "#reader-next")).toBe(true);
+    // The keyboard focus still shows the tooltip, just below the button, from its right edge.
+    const tooltip = () => page.locator("#reader-next").evaluate((el) => {
+      const style = getComputedStyle(el, "::after");
+      return { display: style.display, opacity: style.opacity, top: style.top, right: style.right, content: style.content };
+    });
+    await expect.poll(tooltip).toEqual({ display: "block", opacity: "1", top: "44px", right: "0px", content: '"Next article · j"' });
+    // On a touch screen the tooltip's box goes at once when the focus leaves, not after a fade.
+    const blurred = await page.locator("#reader-next").evaluate((el) => {
+      (el as HTMLElement).blur();
+      return getComputedStyle(el, "::after").display;
+    });
+    expect(blurred).toBe("none");
   }
   done();
   await context.close();

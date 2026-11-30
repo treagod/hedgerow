@@ -219,12 +219,13 @@ test("the reading text is Source Serif 4, at most 710 px wide, 19.5 px from 768 
   await open(page, feed, "Laying a hedge in the old way");
   await settle(page, "ok");
   const paragraph = copy(page).locator("p").first();
+  // Retrying: right after the page arrives its stylesheet may not apply yet.
+  await expect(paragraph).toHaveCSS("font-family", /^"Source Serif 4"/);
+  await expect(paragraph).toHaveCSS("font-size", phone(testInfo) ? "18px" : "19.5px");
   const style = await paragraph.evaluate((p) => {
     const computed = getComputedStyle(p);
-    return { family: computed.fontFamily, size: computed.fontSize, lineHeight: computed.lineHeight };
+    return { size: computed.fontSize, lineHeight: computed.lineHeight };
   });
-  expect(style.family.startsWith('"Source Serif 4"')).toBe(true);
-  expect(style.size).toBe(phone(testInfo) ? "18px" : "19.5px");
   expect(parseFloat(style.lineHeight) / parseFloat(style.size)).toBeCloseTo(1.76, 2);
   // The font file itself loaded (self-hosted, ADR-0015), not the Georgia fallback.
   const loaded = await page.evaluate(async () => {
