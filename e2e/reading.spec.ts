@@ -369,12 +369,12 @@ test("the reader's previous and next links follow the list's order, shown on the
   // Idle, a toolbar link is the one 40 px box of its button and its tooltip has no box: Chrome on
   // Android highlights a tapped link over the boxes of its positioned descendants as well, so a
   // hidden but laid-out tooltip showed as a second highlight below the toolbar.
-  const idleToolbar = async () => {
-    const boxes = await page.locator(".app-reader-actions .icon-button").evaluateAll((buttons) =>
-      buttons.map((el) => ({ rects: [...el.getClientRects()].map((r) => [r.width, r.height]), tooltip: getComputedStyle(el, "::after").display })));
-    expect(boxes.length).toBeGreaterThanOrEqual(3);
-    for (const box of boxes) expect(box).toEqual({ rects: [[40, 40]], tooltip: "none" });
-  };
+  // Polled: right after a page load without JavaScript the stylesheet may not have applied yet.
+  const idleToolbar = () => expect.poll(() => page.locator(".app-reader-actions .icon-button").evaluateAll((buttons) =>
+    buttons.filter((el) => {
+      const rects = [...el.getClientRects()];
+      return rects.length === 1 && rects[0].width === 40 && rects[0].height === 40 && getComputedStyle(el, "::after").display === "none";
+    }).length === buttons.length && buttons.length >= 3)).toBe(true);
   await idleToolbar();
   await page.getByRole("link", { name: "Next article" }).tap();
   await expect(heading(page, SECOND)).toBeVisible();

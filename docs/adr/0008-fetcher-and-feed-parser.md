@@ -2,6 +2,11 @@
 
 Status: Accepted (2026-11-17)
 
+Corrected 2026-11-30 (owner's decision): the entry image no longer falls back to the first `<img>`
+in the content. That image is the full article image (one measured feed: a 3000×2400 PNG of
+5.5 MB), fetched through the buffering image proxy for a 106 px list thumbnail on every first view
+of the list. Only what the feed offers as an image counts; an entry without one has no thumbnail.
+
 Corrected 2026-11-24 (Phase 1.3): the back-off formula counts the failure just recorded, and
 the jitter is added after the 24 h cap.
 
@@ -35,8 +40,8 @@ Write both, on the standard library.
 no entity substitution, no recover mode), JSON Feed 1.0/1.1 with `JSON`. Output is one struct for
 all formats: feed title, site URL, language (RSS `<language>`, Atom `xml:lang` on the root, JSON
 Feed `language`), entries (guid, URL, title, author, content HTML, summary, published time, image
-URL from `media:thumbnail`, `media:content`, an image enclosure, or the first `<img>` in the
-content). Relative URLs in an entry are resolved against the entry URL; when that is missing or
+URL from `media:thumbnail`, `media:content` that is an image, or an image enclosure (JSON Feed `image`); never from
+the content). Relative URLs in an entry are resolved against the entry URL; when that is missing or
 itself relative, against the feed's site URL; when that is missing too, against the feed URL
 (after redirects). A relative site URL is resolved against the feed URL. Only the 200 newest items
 are passed on (ADR-0025).

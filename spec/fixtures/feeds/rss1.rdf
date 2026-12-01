@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">
   <channel rdf:about="https://feeds.example/">
     <title>Hedgerow Test Feed</title>
     <link>https://feeds.example/</link>
@@ -19,6 +19,7 @@
     <dc:date>2026-11-20T10:00:00Z</dc:date>
     <description>Second summary</description>
     <content:encoded><![CDATA[<p>Second <b>post</b> body.</p><img src="https://feeds.example/images/2.png">]]></content:encoded>
+    <media:thumbnail url="https://feeds.example/images/2.png"/>
   </item>
   <item rdf:about="https://feeds.example/posts/1">
     <title>First post</title>

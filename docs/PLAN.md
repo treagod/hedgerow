@@ -293,7 +293,7 @@ Gate: `bin/test-all`.
   512 characters (ADR-0006); relative URLs against the entry URL, then the site URL, then the feed
   URL; only the 200 newest items are returned; dates in RFC 822 (with named and
   numeric zones), RFC 3339 and missing; image from `media:thumbnail`, `media:content`, enclosure,
-  first `<img>`; an external entity and a billion-laughs document do not expand; HTML is "not a
+  not the content's first `<img>` (corrected 2026-11-30, ADR-0008); an external entity and a billion-laughs document do not expand; HTML is "not a
   feed".
 - `spec/apps/fetching/discovery_spec.cr`: each step of ADR-0008's order; it stops at the first step
   that confirms a feed; at most 5 candidates per step; the `www.` retry; a slow fixture makes the

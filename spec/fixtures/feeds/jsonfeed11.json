@@ -12,6 +12,7 @@
       "authors": [{"name": "Ada"}],
       "summary": "Second summary",
       "content_html": "<p>Second <b>post</b> body.</p><img src=\"https://feeds.example/images/2.png\">",
+      "image": "https://feeds.example/images/2.png",
       "date_published": "2026-11-20T11:00:00+01:00"
     },
     {

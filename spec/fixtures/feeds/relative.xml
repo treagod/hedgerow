@@ -6,7 +6,7 @@
     <item>
       <title>Relative entry URL</title>
       <link>posts/a</link>
-      <description><![CDATA[<p><img src="img/a.png"></p>]]></description>
+      <media:thumbnail url="img/a.png"/>
     </item>
     <item>
       <title>No entry URL</title>

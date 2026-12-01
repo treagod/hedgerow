@@ -1,7 +1,6 @@
 require "digest/sha256"
 require "html"
 require "json"
-require "lexbor"
 require "uri"
 require "xml"
 require "./sanitizer"
@@ -150,8 +149,8 @@ module Fetching
       url = link.try { |value| Sanitizer.url(value, fallback, HTTP) }
       base = url && URI.parse(link.not_nil!.strip).absolute? ? url : fallback.to_s
       base_uri = URI.parse(base)
-      image = item.images.compact_map { |src| Sanitizer.url(src, base_uri, HTTP) }.first? ||
-              first_image(item.content).try { |src| Sanitizer.url(src, base_uri, HTTP) }
+      # Only what the feed offers as an image; never the content's first <img> (ADR-0008).
+      image = item.images.compact_map { |src| Sanitizer.url(src, base_uri, HTTP) }.first?
 
       # ADR-0006: the feed's id, else the entry URL (as resolved, so `c` and `/c` are one entry),
       # else title and date.
@@ -170,12 +169,6 @@ module Fetching
         return format.parse(value).to_utc
       rescue Time::Format::Error | ArgumentError
       end
-      nil
-    end
-
-    private def self.first_image(html : String?) : String?
-      return unless html && html.matches?(/<img/i)
-      Lexbor.new(html).css("img[src]").each { |img| img.attribute_by("src").presence.try { |src| return src } }
       nil
     end
 

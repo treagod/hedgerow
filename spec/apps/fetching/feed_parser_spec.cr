@@ -22,7 +22,7 @@ private EXPECTED = FeedParser::Feed.new(
       guid: "https://feeds.example/posts/1", url: "https://feeds.example/posts/1", title: "First post",
       author: "Grace", content_html: %(<p>First body.</p><img src="https://feeds.example/images/1.png">),
       summary: "First summary", published_at: Time.utc(2026, 11, 19, 8, 30, 0),
-      image_url: "https://feeds.example/images/1.png", base_url: "https://feeds.example/posts/1"),
+      image_url: nil, base_url: "https://feeds.example/posts/1"),
   ])
 
 describe Fetching::FeedParser do
@@ -123,14 +123,15 @@ describe Fetching::FeedParser do
     dates["garbage"].should be_nil
   end
 
-  it "takes the image from media:thumbnail, media:content, an enclosure, then the first <img>" do
+  it "takes the image from media:thumbnail, media:content or an image enclosure, never from the content" do
     images = by_guid(parse("images.xml")).transform_values(&.image_url)
     images["thumbnail"].should eq "https://images.example/thumb.jpg"
     images["content"].should eq "https://images.example/content.jpg"
     images["group"].should eq "https://images.example/group.jpg"
     images["enclosure"].should eq "https://images.example/enclosure.jpg"
-    images["first-img"].should eq "https://images.example/first.png"
-    images["uppercase"].should eq "https://images.example/photo.png"
+    # A multi-MB article image is no list thumbnail (ADR-0008, corrected 2026-11-30).
+    images["first-img"].should be_nil
+    images["uppercase"].should be_nil
     images["none"].should be_nil
   end
 
