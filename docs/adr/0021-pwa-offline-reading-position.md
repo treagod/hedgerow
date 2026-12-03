@@ -2,6 +2,19 @@
 
 Status: Accepted (2026-11-17)
 
+Amended 2026-12-02 (Phase 3.1 review): until the account boundary below lands (Phase 3.2), the
+service worker stores nothing private. It caches only fingerprinted assets, fonts and `/offline`;
+page navigations and `/img/` go to the network and are never stored, so offline every page is
+`/offline`. The 3.1 worker already deployed did store pages and images; activation of the new one
+deletes those caches. `POST /sign-out` sends `Clear-Site-Data: "cache", "storage"` from now on, not
+from 3.2. A navigation without an answer after 4 s gets `/offline` (no copy to wait for). The cache
+version is the build stamp of the server plus the asset hash (a template-only deploy changes
+`/offline`). The worker keeps `skipWaiting()` so the private-cache cleanup reaches open tabs at
+once, and keeps the previous deploy's static cache (served only when the network no longer has a
+file), so a tab opened before the deploy still loads its old asset URLs. Cleanup deletes only
+`hedgerow-<16 hex>-static|images|pages` caches. The manifest is `Cache-Control: private, no-store`.
+Phase 3.2 brings page and image caching back under the rules below.
+
 ## Decision
 **Install**
 - `/manifest.webmanifest`: name "Hedgerow", `start_url` `/unread`, `scope` `/`, `display`
@@ -10,7 +23,8 @@ Status: Accepted (2026-11-17)
   `apple-touch-icon` 180 px. `<meta name="apple-mobile-web-app-capable">` is not used (deprecated);
   the manifest is enough.
 - `/sw.js` is served from the root with `Cache-Control: no-cache`. Plain JavaScript, no Workbox,
-  no build step. Cache names carry the asset manifest's hash, so a deploy replaces them.
+  no build step. Cache names carry the build stamp and the asset manifest's hash, so a deploy
+  replaces them.
 
 **Caching rules in the service worker**
 - Fingerprinted assets and fonts: cache first.

@@ -218,11 +218,6 @@
   .app-sidebar-footer .app-theme-form { padding: 0 var(--space-3) var(--space-2); }
   .app-sidebar-footer .app-segmented { display: flex; min-width: 0; }
   .app-sidebar-footer .app-segmented button { flex: 1; padding-inline: 6px; font-size: var(--text-xs); }
-  .sidebar-illustration.app-landscape-dark { display: none; }
-  @media (prefers-color-scheme: dark) {
-    .sidebar-illustration.app-landscape-light { display: none; }
-    .sidebar-illustration.app-landscape-dark { display: block; }
-  }
 
   .app-list-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .app-list-title-row:has(+ .chips) { margin-bottom: 16px; }

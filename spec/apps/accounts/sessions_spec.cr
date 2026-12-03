@@ -40,6 +40,7 @@ describe "Sessions (ADR-0023)" do
     out = browser.post("/sign-out")
     out.status.should eq 302
     out.headers["Location"].should eq "/sign-in"
+    out.headers["Clear-Site-Data"].should eq %("cache", "storage")
     session_row(current).should be_nil
     browser.session_key.should be_nil
     signed_in?(browser).should be_false

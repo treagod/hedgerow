@@ -27,6 +27,14 @@ de:
       hours:
         one: "%{count} Std."
         other: "%{count} Std."
+  pwa:
+    manifest:
+      name: "Hedgerow"
+    offline:
+      title: "Offline"
+      heading: "Du bist offline"
+      body: "Diese Seite konnte nicht geladen werden. Hedgerow braucht eine Verbindung, um deine Feeds und Artikel zu zeigen."
+      unread: "Zu Ungelesen"
   reader:
     scopes:
       unread: "Ungelesen"

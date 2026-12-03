@@ -6,7 +6,7 @@
 
 <section class="app-section" aria-labelledby="theme-heading">
   <h2 class="app-section-heading" id="theme-heading">{% translate "accounts.settings.theme.heading" %}</h2>
-  {% include "accounts/_theme_form.html" with return_to=nil %}
+  {% include "accounts/_theme_form.html" with return_to=nil, in_place=false %}
   {% if theme_schema.theme.errored? %}<p class="app-field-error" role="alert">{% for error in theme_schema.theme.errors %}{{ error.message }} {% endfor %}</p>{% endif %}
 </section>
 

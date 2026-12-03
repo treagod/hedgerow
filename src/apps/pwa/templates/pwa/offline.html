@@ -1,0 +1,7 @@
+{% extend "layouts/auth.html" %}
+{% block title %}{% translate "pwa.offline.title" as page_title %}{% translate "hedgerow.page_title" title: page_title %}{% endblock %}
+{% block auth_heading %}{% translate "pwa.offline.heading" %}{% endblock %}
+{% block auth_content %}
+<p class="app-section-text">{% translate "pwa.offline.body" %}</p>
+<p class="app-empty-actions"><a class="button" href="{% url 'scopes:list' scope: 'unread' %}">{% translate "pwa.offline.unread" %}</a></p>
+{% endblock %}

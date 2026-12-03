@@ -29,7 +29,8 @@ The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo a
   switched off. Turbo and Stimulus only improve on that.
 - **CSS before JS.** Use nesting, `:has()`, container queries, cascade layers, `<dialog>`, the
   `popover` attribute and view transitions before reaching for a controller. Concretely: the
-  sidebar drawer on tablet and phone is a `popover`; confirmation prompts are `popover` elements
+  sidebar drawer on tablet and phone is a `popover` (its `::backdrop` lets taps through, so a
+  transparent `popovertargetaction="hide"` button behind the open drawer takes the tap beside it); confirmation prompts are `popover` elements
   opened with `popovertarget`, which needs no JavaScript (a modal `<dialog>` does), except that
   deleting a folder and unsubscribing confirm in their own `modal` dialog (a page without
   JavaScript); light and dark
@@ -52,7 +53,10 @@ The owner fixed the stack: Crystal with Marten, Marten templates, marten-turbo a
   (the OPML drop box marks a dragged file and imports as soon as a file is chosen; the file input
   itself takes the drop). `modal` and `dropzone` were added at the owner's request (2026-11-25), as
   were the settings dialogs and the `list-state` page visit (Phase 1.4 review).
-  Stage 3 adds `offline`, `reading-position` and `swipe`. A new controller needs a line in this ADR.
+  Stage 3 adds `offline`, `reading-position` and `swipe`. Added 2026-12-02 (owner-reported after
+  Phase 3.1): `theme`, on the sidebar's theme form, saves the choice in the background and applies
+  it in place (ADR-0013), so the page and the open drawer stay; without JavaScript the form posts.
+  A new controller needs a line in this ADR.
 - **CSS layout**: three files as in the design system, `tokens.css`, `layout.css`, `components.css`,
   plus `reader.css` for article content, declared in cascade layers
   `@layer tokens, base, layout, components, reader, utilities`. Components use semantic tokens

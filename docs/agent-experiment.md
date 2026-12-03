@@ -33,6 +33,9 @@ happened.
 | Reviewers, Phase 2.1 | Claude Code subagents, `claude-opus-5-5`, type `Plan` (no Edit/Write tools), started fresh by the implementation agent: `a3b0fdad` (Sol's prompt: gate, security) and `ad7f60d7` (Astra's prompt: port, lexbor, 2.2 fit) | First phase without a Codex reviewer, by the owner's choice; reports in `tmp/reviews/opus-*-2.1.md` |
 | Implementation agent, Phase 2.2 | Claude Code, `claude-opus-5-5`, session `af472420` (effort `xhigh`) | Built the phase, ran the gate, started both reviews as subagents and applied the fixes |
 | Reviewers, Phase 2.2 | Claude Code subagents, `claude-opus-5-5`, type `Plan`, started fresh by the implementation agent: `aad4dde7` (Sol's prompt: gate, paywall, robots, SSRF, abuse) and `a042e6dc` (Astra's prompt: claim and worker, queries, Turbo, typography, Stage 3 and 4 fit) | Reports in `tmp/reviews/opus-*-2.2.md` |
+| Implementation agent, Phase 3.1 | Claude Code subagent, `claude-opus-5-5`, type `general-purpose`, `a4236248`, started by the coordinating session (`ce7f90ab`) | Phase prompt from `docs/PLAN.md` plus the machine rules (one test run at a time, no pruning, no new packages) |
+| Follow-ups and fixes, Phase 3.1 | Claude Code subagents, `claude-opus-5-5`, type `general-purpose`: `a0d044bc` (two owner-reported phone bugs) and `a589c86b` (review fixes) | Prompts written by the coordinator |
+| Reviewer, Phase 3.1 | Codex, `gpt-6.2-sol`, effort high, session `01a23737-5500`, started by the coordinator | `-s read-only`; report in `tmp/reviews/sol-3.1.md` |
 | Human (repo owner) | — | Fixed stack, scope and constraints in the first prompt; chose the name; approved running external shards; added the bring-your-own-AI requirement |
 
 ## Summary
@@ -52,6 +55,7 @@ happened.
 | Phase 1.6 Deploy and documentation | Claude Code `claude-opus-5-5` (build, fixes), Codex `gpt-6.2-sol` and `gpt-6.2-astra` (reviews, started by Opus) | build 13:17–14:21; reviews 14:35–14:41 (Sol) and 14:35–14:42 (Astra); fixes 14:42–15:45 CET, 2026-11-26 | build 185,119; Sol 13,400; Astra 9,982; fixes 226,003 | build 2 (prompt, one round of two answers); fixes 3 (review message, "Go ahead", "continue") | Gate passed as delivered; Sol 12, Astra 14; all fixed except one rejected outright (the rename note) and four rejected parts; Opus deleted 19 anonymous Podman volumes of other projects (unrecoverable) |
 | Phase 2.1 Extraction engine | Claude Code `claude-opus-5-5` (build, fixes), two `claude-opus-5-5` `Plan` subagents (reviews, prompts written for Sol and Astra) | build 19:57–21:32; reviews 22:12–22:32 (Sol prompt) and 22:12–22:29 (Astra prompt); fixes 22:31 CET to 08:53 CET on 2026-11-28, with a usage-limit pause (22:40–00:06) and the owner away until 08:06 | build 296,105; gate and review start 6,761; Sol-prompt reviewer 116,772; Astra-prompt reviewer 92,171; fixes 302,354 | build 2 (prompt, one round of three answers); fixes 3 (review message, "stop caffeinate afterwards", one round of four answers) | Gate passed as delivered; Sol prompt 2 high, 7 medium, 9 low; Astra prompt 2 high, 7 medium, 8 low; all fixed except two rejected and three deferred to 2.2 |
 | Phase 2.2 Pipeline, reader states, reading typography | Claude Code `claude-opus-5-5` (build, fixes), two `claude-opus-5-5` `Plan` subagents (reviews, prompts written for Sol and Astra) | build 20:00–20:54; gate 21:16–22:00 (first run lost to the Mac sleeping); reviews 22:01–22:14 (Sol prompt) and 22:01–22:15 (Astra prompt); fixes 22:15–22:59 CET, 2026-11-28 | build 172,681; gate and review start 6,701; Sol-prompt reviewer 75,460; Astra-prompt reviewer 82,960; fixes 132,473 | build 1 (prompt); fixes 1 (review message) | Gate passed as delivered; Sol prompt 1 high, 6 medium, 8 low; Astra prompt 2 high, 3 medium, 9 low (five shared); all fixed except four rejected, three rejected parts and one left to the owner |
+| Phase 3.1 Install and service worker | Claude Code `claude-opus-5-5` subagent (build) | build 11:27–11:53; phone bugs 15:06–15:44; review after that; fixes 15:59–18:21 CET with a usage-limit pause, 2026-12-02 | build 51,620; phone bugs 39,611; Sol 162,486 tokens in total (Codex prints no output-only count); fixes 66,051 | build 1 (prompt); phone bugs 1; fixes 2 (go, "keep the 4 s cutoff") | Gate passed as delivered and deployed before review; Sol 11 (1 high, 6 medium, 4 low); 10 fixed, 1 skipped by the owner's decision |
 
 Session totals at the time of writing: `claude-fable-5-2` 151,249 output tokens in 69 responses,
 `claude-opus-5-5` 108,477 in 31 *(verified: transcript)*. The span from first to last message
@@ -1012,3 +1016,39 @@ code: `before_hop` in `SafeHTTP.get`, `Robots::MAX_RULE_BYTES` and `MAX_ORIGINS`
   after the run.
 - Opus noted one limit itself: with JavaScript, the URL keeps no `full_text=1`, so a reload shows the
   feed content again.
+
+## Phase 3.1: Install and service worker (Claude Opus 5.5 subagent)
+
+*(verified: transcript `a4236248`, working tree)*
+- The owner asked whether an installable manifest was planned; it is Phase 3.1 (ADR-0021). The
+  coordinator gave a subagent the plan's prompt plus the machine rules. No questions back.
+- Built: `/manifest.webmanifest`, five icons rendered with `rsvg-convert` (already installed),
+  `/sw.js` (embedded at compile time, no build step), `/offline`, the `offline` Stimulus controller
+  that registers the worker. CSP unchanged.
+- Decisions where ADR-0021 left room: cache names carry 16 hex digits of a SHA-256 over the asset
+  manifest; three caches (static, images capped at 400, pages capped at 200, the latter cap its
+  own choice); `skipWaiting()` without `clients.claim()`; only `mode: "navigate"` requests are
+  cached, Turbo fetches are left alone; manifest colours follow the viewer's theme.
+- "Old caches deleted when the hash changes" could not swap `/sw.js` in a test (the worker fetch
+  bypasses `context.route`); the e2e test plants caches with another hash before registration.
+- Left for 3.2: cached pages are not separated per account until sign-out clears them.
+- Gate: 594 + 594 examples, Playwright 599 + 127 passed, 121 skipped (`e2e/pwa.spec.ts` runs only
+  in desktop-light and phone-light). Not committed.
+
+### Owner's use on the phone, review and fixes (Claude Opus 5.5 subagents, GPT 6.2 Sol)
+
+*(verified: transcripts `a0d044bc`, `a589c86b`, `tmp/reviews/sol-3.1.md`)*
+- The owner wanted the PWA at once: the uncommitted phase was deployed before any review.
+- Using it on Android, the owner found two bugs: the theme switch reloaded the whole page (a
+  Turbo-tracked meta), and a tap beside the open drawer reached the article beneath (Chromium gives
+  a popover's `::backdrop` no pointer events). Fixed with a `theme` controller that saves in the
+  background and a scrim button that targets the popover.
+- Sol's review found the deployed worker kept private pages and `/img/` responses readable after
+  sign-out. The fix stops caching them, deletes the old caches on update and sends
+  `Clear-Site-Data` on sign-out; the owner redeployed the same day.
+- Sol's four-second navigation cutoff was kept by the owner although it also shows `/offline` on a
+  slow but working first load.
+- `e2e/reading.spec.ts:36` (star button focus) failed alone 1 in 8 with the old worker and 3 in 8
+  with the new one; left open.
+- Gate after the fixes: 596 + 596 examples, Playwright 622 + 131 passed, 149 skipped. Two earlier
+  runs failed (machine load, the flake above).

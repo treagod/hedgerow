@@ -1269,12 +1269,146 @@ Gate: `bin/test-all`.
 - `e2e/pwa.spec.ts` (Chromium): the service worker registers and controls the page after a
   reload; assets and `/img/` responses come from the cache on the second load; a navigation
   falls back to the cached page and then to `/offline` when the network is cut; old caches are
-  deleted when the hash changes.
+  deleted when the hash changes. (Changed by the review below: pages and `/img/` are not stored
+  until 3.2; offline every navigation gets `/offline`.)
 
-- [ ] `/manifest.webmanifest`, icons rendered once from `brand-leaf.svg` and committed,
+Gate passed (2026-12-02): `bin/test-all` — SQLite 594 examples (2 min 48 s), PostgreSQL 594
+examples (2 min 46 s), Playwright 726 passed (599 SQLite full matrix in 5.8 min + 127 PostgreSQL
+subset in 1.5 min), 121 skipped (94 + 27: the JavaScript-, phone- and pointer-only skips of
+earlier phases, plus `e2e/pwa.spec.ts` outside `desktop-light` and `phone-light`), 0 failed, none flaky.
+
+What was built and decided where ADR-0021 left room:
+- `src/apps/pwa/` (app `Pwa`): `ManifestHandler`, `ServiceWorkerHandler`, `OfflineHandler`,
+  `Pwa.asset_hash`. `/sw.js` is `src/apps/pwa/sw.js`, embedded at compile time (`read_file`), after
+  one line `const CONFIG = {version, assets, offline, precache}`. No template, so no `|safe`.
+- **The hash**: the first 16 hex digits of SHA-256 over the asset manifest(s) (`src/manifest.json`
+  in the image). Without a manifest (development, test) over the names, sizes and mtimes of the
+  files under `src/assets/`, so an edited stylesheet gets a new worker in development too.
+- **Caches**: `hedgerow-<hash>-static` (assets, fonts and `/offline`, cache first; at install the
+  worker stores `/offline` with the four stylesheets, the two preloaded fonts and the leaf, so
+  `/offline` is styled after one online visit), `-images` (`/img/`, newest 400), `-pages`
+  (navigations, newest 200). Activation deletes every other cache; `install` calls
+  `skipWaiting()`, no `clients.claim()` (the page is controlled after a reload). Eviction is by
+  insertion order; a hit does not refresh an entry.
+- **Navigations** are requests with `mode: "navigate"` only. A Turbo Drive visit is a `fetch` the
+  worker leaves alone; offline it fails and Turbo reloads the page, which is a navigation. So a
+  page is cached only when loaded as a whole (load, reload, link without Turbo). Stored: 200,
+  `type: basic`, not redirected, `text/html`. After 4 s without an answer the copy is served if
+  there is one; otherwise the worker keeps waiting for the network, then serves `/offline` (status
+  200, at the URL asked for).
+- **Same-origin only**: the worker's `fetch` is bound by the CSP's `connect-src 'self'` (the
+  worker script gets the same header). With `ASSETS_URL` on another origin the worker does not
+  cache assets and `/offline` is unstyled offline. The CSP is unchanged.
+- **Manifest colours**: `theme_color` and `background_color` are the canvas token of the viewer's
+  theme (user, else theme cookie; `system` → light); the layout links the manifest with
+  `crossorigin="use-credentials"` so the cookie goes along. `name` and `short_name` come from
+  `pwa.manifest.name` ("Hedgerow").
+- **Icons**: rendered once with `rsvg-convert` 2.62.3 (Homebrew librsvg) into `src/assets/icons/`:
+  `icon-192.png`, `icon-512.png` (the leaf on transparent, as in `brand-leaf.svg`),
+  `icon-maskable-192.png`, `icon-maskable-512.png` and `apple-touch-icon.png` (180 px; the leaf at
+  46 % on the light canvas, inside the maskable safe zone).
+- `/offline` uses the auth layout and links "Go to Unread" (`/unread`, whose copy is the likeliest
+  to exist); it is in the page walk and in the template security spec.
+- The `offline` controller sits on `<body>` in `layouts/base.html` and only registers `/sw.js`.
+- `e2e/pwa.spec.ts`, "old caches deleted when the hash changes": a test cannot swap `/sw.js` (the
+  browser fetches a worker's script itself; `context.route` does not see it), so the test leaves
+  caches of another hash before the page registers the worker and checks that activation deletes
+  them. The spec proves the hash follows the manifest's content.
+
+Owner-reported follow-ups (2026-12-02, Android Chrome, installed):
+- **Theme switch reloaded the page and closed the drawer.** Cause: the sidebar's theme form was a
+  Turbo form post; the answer carries a changed `<meta name="hedgerow-theme" data-turbo-track="reload">`,
+  so Turbo loaded the whole page again. Fix: the new `theme` controller (ADR-0002, ADR-0013) on the
+  sidebar's form posts in the background (the CSRF header; since the review, `204` answers, see finding 5) and sets `data-theme`,
+  the theme-color metas, the tracked meta (so the next visit stays a Turbo visit) and `aria-pressed`;
+  the artwork is one `<picture>` whose dark `<source>` `media` follows the theme. Without JavaScript
+  and on `/settings`: the form post as before. The manifest's `theme_color`
+  follows on its next fetch (it is per user). Test: `e2e/shell.spec.ts` "the sidebar's theme switch
+  applies with one click" (no page load, drawer open, focus kept, metas, artwork, reload).
+- **A tap beside the open drawer opened the article under it.** Cause: the popover's `::backdrop`
+  takes no pointer events (Chromium's UA sheet: `pointer-events: none !important`); light dismiss
+  closed the drawer and the click still reached the card. Fix: a transparent
+  `<button class="app-sidebar-scrim" popovertarget="sidebar-drawer" popovertargetaction="hide"
+  tabindex="-1">` (since the review labelled, finding 10) behind the open drawer in `layouts/app.html` and `page.html`.
+  As an invoker it is exempt from light dismiss (a scrim shown only while `:popover-open` vanished
+  before a touch's click); its own click closes the drawer, without JavaScript too. Escape and the
+  close button are unchanged. Test: `e2e/shell.spec.ts` "below 1200 px a tap beside the open sidebar
+  closes it and does nothing else" (tablet with the mouse, phone and no-js-phone with touch).
+- Both tests failed on the code before the fix (desktop/tablet/phone for the theme, tablet/phone/
+  no-js-phone for the tap).
+- Gate after the follow-ups (2026-12-02): `bin/test-all` — SQLite 594, PostgreSQL 594 examples;
+  Playwright 731 passed (604 SQLite full matrix + 127 PostgreSQL subset), 127 skipped, 0 failed,
+  none flaky.
+
+Review (GPT Sol, `tmp/reviews/sol-3.1.md`) and fixes (2026-12-02). Each finding was checked
+against the code; all held. The bullets above on `-images`, `-pages` and navigations describe the
+worker as first built; the worker now is as below (ADR-0021 amended).
+1. **Fixed** (high): private pages and `/img/` survived sign-out. The worker now stores only
+   fingerprinted assets, fonts and `/offline`; navigations are network only (offline: `/offline`),
+   `/img/` is not intercepted. Activation deletes the 3.1 worker's `-pages` and `-images` caches
+   (the deployed version, so the cleanup runs on update; `skipWaiting()` reaches open tabs at once).
+   `POST /sign-out` sends `Clear-Site-Data: "cache", "storage"` (moved forward from 3.2). Checked:
+   the 302 to `/sign-in` still works with and without JavaScript; the header clears Cache Storage
+   and unregisters the worker (the sign-in page registers it again), cookies stay, so the theme
+   cookie survives as ADR-0013 intends. Tests: `e2e/pwa.spec.ts` "after signing out, a private
+   page opened before does not open offline" (same context: visit, sign out, offline, reopen),
+   "assets come from the cache…; pages and /img/ responses are never stored", the cleanup test
+   (seeded `-pages`/`-images` deleted); `spec/apps/accounts/sessions_spec.cr` checks the header.
+2. **Skipped** (owner): production serves assets from the app origin. Known for `ASSETS_URL`
+   deployments on another origin: the worker caches no assets there and `/offline` is unstyled
+   offline.
+3. **Partly** (owner): no Turbo-visit caching (3.2). `/offline` no longer promises saved pages
+   ("This page could not be loaded. Hedgerow needs a connection…").
+4. **Fixed**: a stalled navigation gets `/offline` after 4 s (nothing to wait for). Test: "a
+   navigation that stalls gets /offline after 4 s" (`context.route` that never answers).
+5. **Fixed**: the background save sends `X-Hedgerow-Background: 1` and gets `204` after the write;
+   a redirect (an ended session) is followed to `/sign-in` as a page load; another status reloads
+   the page (GET); a network failure changes nothing; the post is never resubmitted. Tests:
+   `spec/apps/accounts/settings_spec.cr` (204; signed out → 302 `/sign-in`, nothing written),
+   `e2e/shell.spec.ts` "a theme click after the session ended goes to sign-in and applies nothing".
+6. **Fixed**: saves are serialized at module level (across controller instances); a click while
+   one runs replaces the waiting choice, each save is applied when it answers, so the last choice
+   is written and applied last. Test: "…saves one choice at a time, and the last one wins" (Dark
+   written first and answered late, Light clicked right after).
+7. **Fixed**: the cache version is SHA-256 of `Pwa::BUILD` (UTC compile time; every image build
+   compiles the server) and the asset hash, so a template-only deploy gets a new `/offline`.
+   Open tabs: `skipWaiting()` stays (needed for finding 1); activation keeps the newest previous
+   `-static` cache, and an asset the network no longer has (404 or failure) is served from it, so
+   a tab opened before one deploy keeps its asset URLs (a tab across two deploys does not). Tests:
+   `service_worker_spec.cr` (version changes with the build alone), the cleanup test (old asset
+   served from the kept cache). Not tested: a real worker update with a controlled tab (a test
+   cannot swap `/sw.js`).
+8. **Fixed**: cleanup deletes only `hedgerow-<16 hex>-static|images|pages`; `/offline` is read
+   from the current static cache. Test: an unrelated `another-tool` cache survives.
+9. **Fixed**: the manifest is `Cache-Control: private, no-store` (`manifest_spec.cr`). Chrome may
+   still update an installed WebAPK's colours on its own schedule.
+10. **Fixed**: the scrim has `aria-label` "Close the sidebar" and no `aria-hidden` (still
+   `tabindex="-1"`). The tap test watches for any entry request and, with JavaScript, records the
+   tap's click and expects it on the scrim (no fixed wait), and checks focus is not left on the
+   vanished scrim.
+11. **Fixed**: `bin/e2e-server` also rebuilds when `src/apps/pwa/sw.js` is newer.
+- Every behaviour test above failed on the code before the fix (run 2026-12-02 against the old
+  `sw.js`, theme controller, handlers and layouts; desktop-light, tablet-light, phone-light), except
+  the rebuild check, which has no test.
+- Gate after the review fixes (2026-12-02): `bin/test-all` — SQLite 596, PostgreSQL 596 examples;
+  Playwright 753 passed (622 SQLite full matrix + 131 PostgreSQL subset), 149 skipped, 0 failed.
+  Two earlier runs failed and are not counted: one under machine load (load average above 60 on 8
+  cores; sign-up POSTs stalled; `accounts.spec.ts` passed alone once load dropped), and one on
+  `e2e/reading.spec.ts:36` (focus on `#reader-star` after the keyboard unstar). That test also fails
+  alone, 1 in 8 runs with the pre-review worker and 3 in 8 with the new one, in code this round does
+  not touch: an existing flake, left as is.
+
+For Phase 3.2:
+- Page and `/img/` caching come back only with the account boundary; `Clear-Site-Data` on
+  sign-out is done.
+- `/offline` is stored at install with that moment's theme and locale.
+- Pages opened by Turbo visits are not cached; the precache of entries is 3.2's.
+- The worker answers no frame request (`Turbo-Frame`, `full_text_<id>`) and no POST.
+
+- [x] `/manifest.webmanifest`, icons rendered once from `brand-leaf.svg` and committed,
       `apple-touch-icon`
-- [ ] `/sw.js` (plain JavaScript, rules from ADR-0021), `/offline`
-- [ ] Registration in the Stimulus `offline` controller; ADR-0002's controller list already names it
+- [x] `/sw.js` (plain JavaScript, rules from ADR-0021), `/offline`
+- [x] Registration in the Stimulus `offline` controller; ADR-0002's controller list already names it
 
 > **Prompt:** Implement Phase 3.1 of docs/PLAN.md. Read AGENTS.md and ADR-0002, 0017 and 0021
 > first. No Workbox and no build step. Keep the CSP from ADR-0017 unchanged. Done when
@@ -1304,7 +1438,7 @@ Gate: `bin/test-all`.
 - [ ] Offline banner and saved-article count (in the sidebar footer)
 - [ ] Account boundary: `data-user-id`, wipe on user change before replay, `Clear-Site-Data` on
       sign-out, reusing the header from account deletion (Phase 1.1) (ADR-0021 "Accounts on one
-      device")
+      device"; the sign-out header and its spec were done in the 3.1 review)
 
 > **Prompt:** Implement Phase 3.2 of docs/PLAN.md. Read AGENTS.md and ADR-0003 and 0021 first.
 > The server stays the source of truth: offline changes are replayed through the same POST routes,

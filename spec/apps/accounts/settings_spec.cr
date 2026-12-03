@@ -33,6 +33,20 @@ describe "Settings (ADR-0013, 0014, 0026)" do
     user.reload.theme.should eq "dark"
   end
 
+  it "answers 204 to the theme controller's background save, and leaves a signed-out one to sign-in" do
+    user = SpecAccounts.create_user("user@example.test")
+    browser = Browser.new.sign_in_as(user)
+    background = {"X-Hedgerow-Background" => "1"}
+    response = browser.post("/settings/theme", {"theme" => "dark", "next" => "/unread"}, headers: background)
+    response.status.should eq 204
+    user.reload.theme.should eq "dark"
+
+    response = Browser.new.post("/settings/theme", {"theme" => "light"}, headers: background)
+    response.status.should eq 302
+    response.headers["Location"].should eq "/sign-in"
+    user.reload.theme.should eq "dark"
+  end
+
   it "returns to the page the sidebar's theme form sits on, but only to a local path" do
     user = SpecAccounts.create_user("user@example.test")
     browser = Browser.new.sign_in_as(user)

@@ -1,5 +1,5 @@
-{# The theme switch of the sidebar and /settings (ADR-0013). Each choice is a submit button, so a click applies it, with or without JavaScript. #}
-<form method="post" action="{% url 'settings:theme' %}" class="app-theme-form">
+{# The theme switch of the sidebar and /settings (ADR-0013). Each choice is a submit button, so a click applies it, with or without JavaScript. In place (the sidebar's), JavaScript saves it in the background and keeps the page. #}
+<form method="post" action="{% url 'settings:theme' %}" class="app-theme-form"{% if in_place %} data-controller="theme" data-action="theme#submit"{% endif %}>
   {% csrf_input %}
   {% if return_to %}<input type="hidden" name="next" value="{{ return_to }}">{% endif %}
   <div class="app-segmented" role="group" aria-label="{% translate 'accounts.settings.theme.heading' %}">

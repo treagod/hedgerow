@@ -231,17 +231,14 @@ test("the theme is in the HTML response, and the sidebar loads only the matching
 
   const shown = dark ? "dark" : "light";
   const other = dark ? "light" : "dark";
+  // One <picture>: the dark source's media follows the theme, the browser fetches only what it shows.
   const art = page.locator(".sidebar-illustration");
-  if (theme === "system") {
-    await expect(art).toHaveCount(2);
-    for (const img of await art.all()) await expect(img).toHaveAttribute("loading", "lazy");
-  } else {
-    await expect(art).toHaveCount(1);
-    await expect(art).toHaveAttribute("src", new RegExp(`sidebar-landscape-${theme}\\.svg`));
-  }
+  await expect(art).toHaveCount(1);
+  await expect(art).toHaveAttribute("loading", "lazy");
   // Below 1200 px the artwork is in the closed drawer: it loads when the drawer opens.
   if (width(testInfo) < 1200) await openDrawer(page);
-  await expect(page.locator(`.sidebar-illustration[src*="landscape-${shown}"]`)).toBeVisible();
+  await expect(art).toBeVisible();
+  await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(new RegExp(`sidebar-landscape-${shown}`));
   await expect.poll(() => requested.some((url) => url.includes(`landscape-${shown}`))).toBe(true);
   await page.waitForLoadState("networkidle");
   expect(requested.filter((url) => url.includes(`landscape-${other}`))).toEqual([]);
@@ -394,14 +391,168 @@ test("feed and folder settings, unsubscribe and delete folder open in their own 
 
 test("the sidebar's theme switch applies with one click", async ({ browser }, testInfo) => {
   const { context, page } = await openFresh(browser, testInfo, "theme-click");
-  await page.goto("/unread");
+  const done = watchErrors(page);
+  await page.goto("/unread", { waitUntil: "networkidle" });
+  const drawer = width(testInfo) < 1200;
+  if (drawer) await openDrawer(page);
+  const themes = page.locator("#sidebar").getByRole("group", { name: "Theme" });
+  const html = page.locator("html");
+  const art = page.locator(".sidebar-illustration");
+  const metas = page.locator('meta[name="theme-color"]');
+  if (!scripted(testInfo)) {
+    // Without JavaScript the form posts and the page comes back with the new theme.
+    await themes.getByRole("button", { name: "Dark" }).click();
+    await expect(page).toHaveURL(/\/unread$/);
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    if (drawer) await openDrawer(page);
+    await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    done();
+    await context.close();
+    return;
+  }
+
+  // With JavaScript the choice is saved in the background: no page load, the drawer stays open,
+  // the focus stays on the button, and everything that depends on the theme follows.
+  await page.evaluate(() => document.documentElement.setAttribute("data-spec-shell", "kept"));
+  const saved = page.waitForResponse((r) => r.url().endsWith("/settings/theme") && r.request().method() === "POST");
+  await themes.getByRole("button", { name: "Dark" }).click();
+  expect((await saved).status()).toBe(204); // saved: not a redirect, which would be sign-in
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-spec-shell", "kept");
+  await expect(page).toHaveURL(/\/unread$/);
+  if (drawer) expect(await popoverOpen(page)).toBe(true);
+  await expect(themes.getByRole("button", { name: "Dark" })).toBeFocused();
+  await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+  await expect(themes.getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("body")).toHaveCSS("background-color", DARK_CANVAS);
+  await expect(metas).toHaveCount(1);
+  await expect(metas).toHaveAttribute("content", "#101B16");
+  await expect(page.locator('meta[name="hedgerow-theme"]')).toHaveAttribute("content", "dark");
+  await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/sidebar-landscape-dark/);
+
+  await themes.getByRole("button", { name: "Light" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(metas).toHaveAttribute("content", "#F7F6F1");
+  await expect.poll(() => art.evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/sidebar-landscape-light/);
+  await themes.getByRole("button", { name: "System" }).click();
+  await expect(html).not.toHaveAttribute("data-theme", /./);
+  await expect(metas).toHaveCount(2);
+  await themes.getByRole("button", { name: "Dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  if (drawer) expect(await popoverOpen(page)).toBe(true);
+
+  // The next visit is a Turbo visit, not a full load over a stale tracked theme; the server has the choice.
+  await page.locator("#sidebar").getByRole("link", { name: "Starred" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Starred" })).toBeVisible();
+  await expect(html).toHaveAttribute("data-spec-shell", "kept");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(metas).toHaveAttribute("content", "#101B16");
+  done();
+  await context.close();
+});
+
+test("the sidebar's theme switch saves one choice at a time, and the last one wins", async ({ browser }, testInfo) => {
+  test.skip(!scripted(testInfo), "without JavaScript each click is a page load");
+  const { context, page } = await openFresh(browser, testInfo, "theme-race");
+  const done = watchErrors(page);
+  await page.goto("/unread", { waitUntil: "networkidle" });
   if (width(testInfo) < 1200) await openDrawer(page);
   const themes = page.locator("#sidebar").getByRole("group", { name: "Theme" });
+  // Dark is written at once but answered a second late; Light is not written before Dark. Sent side
+  // by side, Light would be saved last and Dark's late answer applied last.
+  let darkWritten: Promise<unknown> = Promise.resolve();
+  let answered = 0;
+  await page.route("**/settings/theme", async (route) => {
+    const dark = /name="theme"\r\n\r\ndark/.test(route.request().postData() ?? "");
+    if (!dark) await darkWritten;
+    const fetched = route.fetch({ maxRedirects: 0 });
+    if (dark) darkWritten = fetched;
+    const response = await fetched;
+    if (dark) await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.fulfill({ response });
+    answered++;
+  });
   await themes.getByRole("button", { name: "Dark" }).click();
-  await expect(page).toHaveURL(/\/unread$/);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await themes.getByRole("button", { name: "Light" }).click();
+  await expect.poll(() => answered).toBe(2);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(page.locator('meta[name="hedgerow-theme"]')).toHaveAttribute("content", "light");
+  await expect(themes.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
+  await page.unroute("**/settings/theme");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  done();
+  await context.close();
+});
+
+test("a theme click after the session ended goes to sign-in and applies nothing", async ({ browser }, testInfo) => {
+  test.skip(!scripted(testInfo), "without JavaScript the form post goes to sign-in anyway");
+  const { context, page } = await openFresh(browser, testInfo, "theme-expired");
+  await page.goto("/unread", { waitUntil: "networkidle" });
   if (width(testInfo) < 1200) await openDrawer(page);
-  await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+  const before = await page.locator("html").getAttribute("data-theme");
+  await context.clearCookies({ name: "hedgerow_session" });
+  await page.locator("#sidebar").getByRole("group", { name: "Theme" }).getByRole("button", { name: before === "dark" ? "Light" : "Dark" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await context.close();
+});
+
+test("below 1200 px a tap beside the open sidebar closes it and does nothing else", async ({ browser }, testInfo) => {
+  test.skip(width(testInfo) >= 1200, "the sidebar is a permanent column");
+  const { context, page } = await openFresh(browser, testInfo, "scrim");
+  const done = watchErrors(page);
+  await addFixtureFeed(page, "/feeds/shell.xml");
+  await page.goto("/unread", { waitUntil: "networkidle" });
+  const card = page.locator(".article-preview", { hasText: FIRST });
+  await openDrawer(page);
+  const sidebar = (await page.locator("#sidebar-drawer").boundingBox())!;
+  const box = (await card.boundingBox())!;
+  const x = Math.round(sidebar.x + sidebar.width + 20);
+  const y = Math.round(box.y + box.height / 2);
+  expect(x).toBeLessThan(box.x + box.width); // the card lies under the tap
+  // A click that went through, however late, would ask for the entry (Turbo's fetch or a page load).
+  const entryRequests: string[] = [];
+  page.on("request", (request) => /\/entries\/\d+/.test(request.url()) && entryRequests.push(request.url()));
+  if (scripted(testInfo)) {
+    await page.evaluate(() => {
+      (window as any).specClicks = [];
+      document.addEventListener("click", (event) => (window as any).specClicks.push((event.target as Element).className), true);
+    });
+  }
+  // A named button for a screen reader's pointer, out of the Tab order.
+  const scrim = page.locator(".app-sidebar-scrim");
+  await expect(scrim).toHaveAttribute("aria-label", "Close the sidebar");
+  await expect(scrim).not.toHaveAttribute("aria-hidden", /./);
+  await expect(scrim).toHaveAttribute("tabindex", "-1");
+  if (testInfo.project.use.hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  await expect.poll(() => popoverOpen(page)).toBe(false);
+  await expect(page.locator("#sidebar-drawer")).toBeHidden();
+  // The tap's one click reached the scrim (as an invoker it is what closed the drawer).
+  if (scripted(testInfo)) await expect.poll(() => page.evaluate(() => (window as any).specClicks)).toEqual(["app-sidebar-scrim"]);
+  // Focus does not stay on the vanished scrim.
+  expect(await scrim.evaluate((el) => el === document.activeElement)).toBe(false);
+  await expect(page).toHaveURL(/\/unread$/);
+  await expect(card).not.toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("heading", { level: 1, name: "Unread" })).toBeVisible();
+  expect(entryRequests).toEqual([]);
+  // Once closed the list takes taps again.
+  await card.click();
+  await expect(page).toHaveURL(/\/unread\/entries\/\d+$/);
+
+  // Escape and the close button still close it.
+  await page.goto("/unread");
+  await openDrawer(page);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => popoverOpen(page)).toBe(false);
+  await openDrawer(page);
+  await page.locator("#sidebar-drawer").getByRole("button", { name: "Close the sidebar" }).click();
+  await expect.poll(() => popoverOpen(page)).toBe(false);
+  await expect(page).toHaveURL(/\/unread$/);
+  done();
   await context.close();
 });
 

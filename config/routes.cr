@@ -8,6 +8,11 @@ Marten.routes.draw do
   path "/settings", Accounts::SETTINGS_ROUTES, name: "settings"
   path "/admin", Accounts::ADMIN_ROUTES, name: "admin"
 
+  # The installable app (ADR-0021); public, like /health.
+  path "/manifest.webmanifest", Pwa::ManifestHandler, name: "manifest"
+  path "/sw.js", Pwa::ServiceWorkerHandler, name: "service_worker"
+  path "/offline", Pwa::OfflineHandler, name: "offline"
+
   path "/img/<sig:str>/<b64:str>", Reader::ImageProxyHandler, name: "image_proxy"
 
   path "/sidebar", Feeds::SidebarHandler, name: "sidebar"

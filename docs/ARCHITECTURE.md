@@ -84,7 +84,7 @@ src/apps/
 src/db/dialect.cr     the only backend-specific SQL (ADR-0005); SQLite PRAGMAs (ADR-0025)
 src/assets/
   css/          tokens.css, layout.css, components.css, reader.css (cascade layers, ADR-0002)
-  js/controllers/  list_state, keyboard, modal, dropzone (Stage 1); offline, reading_position, swipe (Stage 3)
+  js/controllers/  list_state, keyboard, modal, dropzone (Stage 1); offline, reading_position, swipe (Stage 3), theme
   js/vendor/    turbo, stimulus (pinned in the importmap)
   fonts/        Inter, Fraunces, Source Serif 4 (WOFF2 + OFL.txt)
   illustrations/  from docs/design-system/illustrations
@@ -293,7 +293,8 @@ Columns are listed in ADR-0022 §9. They reference only `users`, `entries`, `fol
   into the dialog; a redirect becomes a page visit. Without JavaScript the links open the pages.
   OPML export is on `/settings` (ADR-0029), not on the import page.
 - Theme: rendered on the server from `users.theme`; signed-out pages read the `hedgerow_theme`
-  cookie (ADR-0013). No theme script.
+  cookie (ADR-0013). No theme script at load; the sidebar's switch applies in place with the
+  `theme` controller.
 - Stimulus controllers, Stage 1: `list-state` (selection, read styling, mobile view, sidebar reload, list scroll
   position after Turbo updates, focus back on the same control by id after a frame renders, the
   reader's error line when a form gets no answer or an answer that is no page), `keyboard` (`j`/`k` next/previous, `s` star, `m` toggle read,

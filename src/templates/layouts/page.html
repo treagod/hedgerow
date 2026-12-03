@@ -7,6 +7,8 @@
   <aside class="app-sidebar" id="sidebar-drawer" popover aria-label="{% translate 'reader.sidebar.label' %}">
     {% include "feeds/_sidebar.html" %}
   </aside>
+  {# Catches the tap beside the open drawer, which the popover's backdrop lets through. An invoker: light dismiss leaves it alone, its own click closes the drawer. Not in the Tab order (Escape and the close button serve the keyboard), but named for a screen reader's pointer. #}
+  <button type="button" class="app-sidebar-scrim" popovertarget="sidebar-drawer" popovertargetaction="hide" tabindex="-1" aria-label="{% translate 'reader.sidebar.close' %}"></button>
   <main class="app-page-main">
     <div class="app-page-inner">
       <header class="app-page-header">

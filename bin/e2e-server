@@ -38,7 +38,8 @@ esac
 needs_rebuild() {
   local bin="$1"
   [[ ! -x "$bin" ]] && return 0
-  [[ -n "$(find src config -name '*.cr' -newer "$bin" -print -quit)" ]] && return 0
+  # sw.js is embedded at compile time (Pwa::ServiceWorkerHandler).
+  [[ -n "$(find src config \( -name '*.cr' -o -path src/apps/pwa/sw.js \) -newer "$bin" -print -quit)" ]] && return 0
   [[ manage.cr -nt "$bin" || shard.lock -nt "$bin" ]] && return 0
   return 1
 }

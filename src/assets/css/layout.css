@@ -41,7 +41,7 @@
   .app-reader { overflow-y: auto; overscroll-behavior: contain; background: var(--color-reader); }
   .app-reader-inner { max-width: var(--reader-measure); margin: 0 auto; padding: var(--space-6) var(--space-8) var(--space-16); }
   .app-reader-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 40px; margin-bottom: var(--space-12); }
-  .app-mobile-nav { display: none; }
+  .app-mobile-nav, .app-sidebar-scrim { display: none; }
 
   /* Signed-out auth shell (sign-in, sign-up). */
   .app-auth {
@@ -103,6 +103,11 @@
       transition: background .28s, display .28s allow-discrete, overlay .28s allow-discrete;
     }
     .app-sidebar:popover-open::backdrop { background: rgb(0 0 0 / 30%); }
+    /* The popover's ::backdrop takes no pointer events (the UA sheet says `pointer-events: none !important`),
+       so a tap beside the drawer would close it and also reach the card underneath. This button
+       catches it and closes the drawer. */
+    .app-sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 20; margin: 0; padding: 0; border: 0; background: none; }
+    .app-sidebar:not(:popover-open) + .app-sidebar-scrim { display: none; }
     @starting-style {
       .app-sidebar:popover-open { translate: -100% 0; }
       .app-sidebar:popover-open::backdrop { background: rgb(0 0 0 / 0%); }

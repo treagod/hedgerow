@@ -45,16 +45,12 @@
     </div>
   </div>
   <div class="app-sidebar-footer">
-    {% include "accounts/_theme_form.html" with return_to=sidebar.return_to %}
+    {% include "accounts/_theme_form.html" with return_to=sidebar.return_to, in_place=true %}
     <p class="sidebar-illustration-label">{% translate "reader.sidebar.tagline" %}</p>
-    {# ADR-0013: an explicit theme gets only its own artwork; `system` gets both, CSS shows one. Last, so it sits on the bottom edge. #}
-    {% if theme == "dark" %}
-    <img class="sidebar-illustration" src="{% asset 'illustrations/sidebar-landscape-dark.svg' %}" alt="" width="300" height="118" loading="lazy">
-    {% elsif theme == "light" %}
-    <img class="sidebar-illustration" src="{% asset 'illustrations/sidebar-landscape-light.svg' %}" alt="" width="300" height="118" loading="lazy">
-    {% else %}
-    <img class="sidebar-illustration app-landscape-light" src="{% asset 'illustrations/sidebar-landscape-light.svg' %}" alt="" width="300" height="118" loading="lazy">
-    <img class="sidebar-illustration app-landscape-dark" src="{% asset 'illustrations/sidebar-landscape-dark.svg' %}" alt="" width="300" height="118" loading="lazy">
-    {% endif %}
+    {# ADR-0013: the browser loads only the artwork the theme shows; the source's media follows the theme (`theme` controller). Last, so it sits on the bottom edge. #}
+    <picture>
+      <source srcset="{% asset 'illustrations/sidebar-landscape-dark.svg' %}" data-scheme="dark" media="{% if theme == 'dark' %}all{% elsif theme == 'light' %}not all{% else %}(prefers-color-scheme: dark){% endif %}">
+      <img class="sidebar-illustration" src="{% asset 'illustrations/sidebar-landscape-light.svg' %}" alt="" width="300" height="118" loading="lazy">
+    </picture>
   </div>
 </turbo-frame>

@@ -192,6 +192,8 @@ const PAGES: Entry[] = [
       await expect.poll(() => page.locator("#reader-star").evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
     },
   },
+  // What the service worker shows offline for a page it has no copy of (ADR-0021).
+  { name: "offline", path: "/offline", as: "theme", heading: "You are offline" },
   { name: "404", path: "/no-such-page", as: "theme", heading: "Page not found", status: 404 },
 ];
 
