@@ -3,6 +3,8 @@
   <div>
     <div class="article-preview-meta">
       {% unless card.state.read %}<span class="app-unread"><span class="unread-dot"></span><span class="app-visually-hidden">{% translate "reader.card.unread" %}</span></span>{% endunless %}
+      {# Rendered hidden when not starred, so list-state can show it once the open article is starred. #}
+      {% if card.state.star_marker %}<span class="app-card-star"{% unless card.state.starred %} hidden{% endunless %}>{% lucide "star" %}<span class="app-visually-hidden">{% translate "reader.card.starred" %}</span></span>{% endif %}
       <span class="app-meta-part">{{ card.source }}</span>{% if card.state.unsubscribed %}<span class="app-meta-part">{% translate "reader.unsubscribed" %}</span>{% endif %}<time class="app-meta-part" datetime="{{ card.time.iso }}" title="{{ card.time.title }}">{{ card.time.text }}</time>
     </div>
     <h2 class="article-preview-title">{{ card.title }}</h2>

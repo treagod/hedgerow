@@ -109,6 +109,21 @@ describe Extraction::Readability do
     end
   end
 
+  # Owner-reported after Phase 3.1: a heading's permalink (an icon, a hidden "#", a blank link) shows
+  # nothing, its URL least of all; the text, footnote and other links stay. Not in CASES: `stored`
+  # wants every link kept.
+  it "drops heading permalinks without showing their URL (heading-permalinks)" do
+    article = Readability.extract(page("heading-permalinks"), URL) || fail "no article extracted"
+    html = Sanitizer.clean(article.html, URL)
+    text = Sanitizer.text(html)
+    lines("heading-permalinks", "expected.txt").each { |line| text.should contain(line) }
+    lines("heading-permalinks", "absent.txt").each { |line| text.should_not contain(line) }
+    _, body = Sanitizer.fragment(html)
+    body.css("h3").map { |heading| heading.inner_html.strip }.to_a.should eq ["The first cut", "Laying a hedge", "Tools"]
+    body.css("a").map(&.["href"]).to_a.should eq ["https://example.test/guides/nesting-season/", "#{URL}#fn-1", "#{URL}#fnref-1"]
+    Sanitizer.clean(html, URL).should eq html
+  end
+
   it "keeps code blocks whose wrappers carry utility classes (deviation 1)" do
     count(stored("utility-css"), "pre").should eq 3
   end

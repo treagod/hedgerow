@@ -35,6 +35,11 @@ origin, next to the user's session.
   `img` gets `loading="lazy"` and `decoding="async"` and keeps its **original absolute URL** in
   `src`. Images with a width or height of 1 or 0 are removed (tracking pixels). A video or frame
   embed from a known host is replaced by a plain link to it.
+  Added 2026-12-03 (owner-reported after Phase 3.1): only that embed link gets its URL as its
+  text. A link left with nothing to show (a heading's permalink whose icon was an `svg`, a blank
+  one) is removed, a link marked `aria-hidden="true"` goes with its content, and so does a link
+  inside a heading whose text is its own URL with a fragment (what such a permalink got before, so
+  `resanitize` repairs stored text).
 - **Image URLs are signed at render time**, not at sanitize time: the reader partial passes stored
   HTML through `Reader::ImageURL.rewrite`, which replaces each `img src` with a signed `/img/` URL
   (ADR-0011) on a lexbor tree. Rotating the secret key therefore never breaks stored images, and

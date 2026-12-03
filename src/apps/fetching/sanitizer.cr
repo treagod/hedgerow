@@ -116,7 +116,7 @@ module Fetching
         end
 
         tag = node.tag_name
-        if DROP.includes?(tag)
+        if DROP.includes?(tag) || (tag == "a" && textless_link?(node))
           node.remove!
         elsif ELEMENTS.includes?(tag) && (attributes = allowed_attributes(tag, node, base))
           rebuild(parser, node, tag == "h1" ? "h2" : tag, attributes)
@@ -195,6 +195,19 @@ module Fetching
       text.gsub(/\r\n?/, "\n") if text.includes?('\r')
     end
 
+    # A link nothing of which shows: a heading's permalink whose icon (an `svg`) is gone, or nothing
+    # inside at all. Its URL would otherwise become its text below, which only an embed (marked by
+    # Pass1) should get. Also the text such a permalink got before (stored HTML, `resanitize`): its
+    # own URL with a fragment, inside a heading.
+    private def self.textless_link?(node : Lexbor::Node) : Bool
+      return false if node.attribute_by("data-hedgerow-embed")
+      text = node.children.to_a
+      return true if text.all? { |child| child.is_text? && child.tag_text.blank? }
+      href = node.attribute_by("href") || return false
+      href.includes?('#') && text.size == 1 && text.first.is_text? && text.first.tag_text.strip == href &&
+        node.parents.any? { |parent| parent.tag_name.matches?(/\Ah[1-6]\z/) }
+    end
+
     private def self.rebuild(parser : Lexbor::Parser, node : Lexbor::Node, tag : String, attributes : Hash(String, String)) : Nil
       element = parser.create_node(tag)
       attributes.each { |name, value| element[name] = value }
@@ -237,9 +250,13 @@ module Fetching
         if (source = EMBED_SOURCES[name]?) && (href = Sanitizer.embed_url(attributes[source]?, @base))
           attributes.clear
           attributes["href"] = href
+          attributes["data-hedgerow-embed"] = "" # pass 2 gives it its URL as text, and drops it
           return "a"
         end
         return STOP if DROP.includes?(name)
+        # A link its author hid from assistive technology (a heading's "#" or icon permalink): it goes
+        # with its content.
+        return STOP if name == "a" && attributes["aria-hidden"]?.try(&.strip.downcase) == "true"
 
         # The shard drops "1px"; read it as pass 2 does, so a tracking pixel keeps its size.
         {"width", "height"}.each do |size|

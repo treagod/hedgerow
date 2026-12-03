@@ -191,6 +191,27 @@ describe Fetching::Sanitizer do
       clean(%(<video src="https://evil.example/v.mp4">Fallback</video><embed src="https://evil.example/x">)).should eq "Fallback"
     end
 
+    # Owner-reported after Phase 3.1: a heading's permalink (an icon link) showed its URL as text.
+    it "drops a link that shows nothing instead of writing its URL into it" do
+      clean(%(<h3>Ego<a href="#ego" aria-label="permalink"><svg viewBox="0 0 16 16"><path d="M4 9"></path></svg></a></h3>))
+        .should eq "<h3>Ego</h3>"
+      clean(%(<p>a<a href="https://example.test/x"> </a>b<a href="https://example.test/y"></a></p>)).should eq "<p>ab</p>"
+      clean(%(<h2><a href="#x" aria-hidden="true">#</a> Title</h2>)).should eq "<h2> Title</h2>"
+    end
+
+    it "keeps links with text or an image, and bare URLs written as their own text" do
+      link = %( rel="noopener noreferrer nofollow" target="_blank")
+      clean(%(<p><a href="#fn-1">1</a> <a href="/x"><img src="/i.png" alt=""></a></p>)).should eq \
+        %(<p><a href="#{BASE}#fn-1"#{link}>1</a> <a href="https://example.test/x"#{link}><img src="https://example.test/i.png" alt="" loading="lazy" decoding="async"></a></p>)
+      bare = %(<p><a href="https://example.test/a#b"#{link}>https://example.test/a#b</a></p>)
+      clean(bare).should eq bare
+    end
+
+    it "removes a permalink's URL that an earlier sanitizer wrote as its text (resanitize)" do
+      url = "#{BASE}#ego"
+      clean(%(<h3>Ego<a href="#{url}" rel="noopener noreferrer nofollow" target="_blank">#{url}</a></h3>)).should eq "<h3>Ego</h3>"
+    end
+
     it "keeps text that looks like markup as text" do
       clean("<p>1 &lt; 2 &amp;&amp; 3 &gt; 2, &lt;script&gt;</p>").should eq "<p>1 &lt; 2 &amp;&amp; 3 &gt; 2, &lt;script&gt;</p>"
     end

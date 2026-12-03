@@ -1398,6 +1398,47 @@ worker as first built; the worker now is as below (ADR-0021 amended).
   alone, 1 in 8 runs with the pre-review worker and 3 in 8 with the new one, in code this round does
   not touch: an existing flake, left as is.
 
+Owner-reported follow-ups (2026-12-03, Android Chrome):
+- **Starring mid-article jumped to the top.** Cause: `<turbo-frame id="article_reader" autoscroll
+  data-autoscroll-block="start">` scrolls the frame's first child into view on every render, so
+  also on the star form's answer (Turbo honours `autoscroll` on the frame and on the answer's copy).
+  Restoring the focus to the re-rendered control could scroll as well. Fix (`list-state`): a form
+  in `.app-reader-actions` (star, mark read) renders in place: `beforeRender` drops `autoscroll`
+  from both frames for that render only, and the same control is focused with `preventScroll`.
+  Cards, previous/next and "Load full text" still open at the top. Without JavaScript the answer
+  is a new page at the top; an anchor in `next` would scroll to the toolbar, not back to the place
+  read, so it is left so (ADR-0003 amended). Test: `e2e/reading.spec.ts` "star keeps the reader
+  where it is scrolled to" (the phone taps the sticky button, the others press `s`; `j` then opens
+  at the top).
+- **Heading permalinks showed their URL.** Cause: `Fetching::Sanitizer`'s pass 2 gave every empty
+  link its `href` as text, meant for the link an embed becomes. A permalink like
+  `<a href="#its-all-about-ego" aria-label="…"><svg …></svg></a>` (Gatsby) loses its `svg`
+  (extraction strips it, and so does the sanitizer), so the resolved URL became visible text. Not
+  the feed, the extraction port or the image rewrite. Fix: Pass1 marks the embed link; pass 2
+  removes other links with nothing to show; Pass1 drops `aria-hidden="true"` links with content
+  ("#" permalinks); a heading's link whose text is its own URL with a fragment goes too, so
+  `bin/manage resanitize` repairs full text stored before (ADR-0010 amended). Normal, footnote,
+  image and bare-URL links stay. Tests: `sanitizer_spec.cr` (three cases), `readability_spec.cr`
+  with the synthetic fixture `spec/fixtures/extraction/heading-permalinks/`. After deploying, run
+  `bin/manage resanitize` once for the stored text.
+- **Starred cards in the lists.** Outside Starred a card carries a small filled star in the accent
+  colour before the source, with the visually hidden text "Starred"/"Gemerkt"; read from the list's
+  own rows (`user_entries.starred`), no query more. Rendered `hidden` when not starred, so
+  `list-state` shows or hides the open article's marker after the reader renders (the list is not
+  reloaded, ADR-0003); a reload or Back renders it on the server (no-store). Tests: `lists_spec.cr`
+  "marks starred cards in every list but Starred", `e2e/reading.spec.ts` "a starred card shows a
+  star in the list" (every project, no-JS too).
+- Every new test failed on the code before the fix (the specs against the old sanitizer and
+  templates; the e2e tests against the old controller on desktop-light and phone-light).
+- `e2e/reading.spec.ts:36` (focus after the keyboard unstar) passed 45 of 45 runs alone with the
+  change and 45 of 45 without it, so this round neither explains nor shows a fix of it; the change
+  only adds `preventScroll` to that focus call.
+- Gate after the follow-ups (2026-12-03): `bin/test-all` — SQLite 601, PostgreSQL 601 examples;
+  Playwright 772 passed (638 SQLite full matrix + 134 PostgreSQL subset), 152 skipped, 0 failed,
+  none flaky. One earlier run failed on PostgreSQL in `pipeline_spec.cr:418` (the claim's plan
+  showed a sort; the planner's choice on a small table), which this round does not touch; it passed
+  3 of 3 alone and in the counted run.
+
 For Phase 3.2:
 - Page and `/img/` caching come back only with the account boundary; `Clear-Site-Data` on
   sign-out is done.

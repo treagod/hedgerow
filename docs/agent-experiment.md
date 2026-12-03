@@ -1052,3 +1052,15 @@ code: `before_hop` in `SafeHTTP.get`, `Robots::MAX_RULE_BYTES` and `MAX_ORIGINS`
   with the new one; left open.
 - Gate after the fixes: 596 + 596 examples, Playwright 622 + 131 passed, 149 skipped. Two earlier
   runs failed (machine load, the flake above).
+
+### Second round of phone findings (Claude Opus 5.5 subagent `a0b7a316`)
+
+*(verified: transcript `a0b7a316`, working tree)*
+- 2026-12-03, 15:11–15:45 CET, 45,796 output tokens, one prompt written by the coordinator from
+  the owner's three notes and a screenshot.
+- Starring mid-article scrolled to the top (the reader frame's `autoscroll`); heading permalinks
+  showed their URL (the sanitizer gave every empty link its `href` as text, meant only for video
+  embeds); and, as a feature the owner asked for "only if not too complicated", starred cards now
+  carry a star outside the Starred list, from the rows the list query already loads.
+- Gate: the first run failed once on an unrelated PostgreSQL plan spec, the second passed
+  (601 + 601 examples, Playwright 638 + 134). `reading.spec.ts:36` passed 45 of 45 alone.

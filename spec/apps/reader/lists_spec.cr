@@ -56,6 +56,27 @@ describe "Reading lists (ADR-0003)" do
     browser.get("/unread").content.should_not contain %(class="chip")
   end
 
+  # Owner-reported after Phase 3.1: a starred card says so outside Starred, read from the list's own
+  # rows (no query more); hidden when not starred, so list-state can show it after a star in the reader.
+  it "marks starred cards in every list but Starred" do
+    user = SpecAccounts.create_user("user@example.test")
+    folder = Feeds::Folder.create!(user: user, name: "Reading")
+    subscription = SpecFeeds.subscribe(user, SpecFeeds.feed, folder: folder)
+    now = Time.utc
+    SpecFeeds.user_entry(user, entry(subscription.feed!, "plain", now - 1.hour))
+    starred = entry(subscription.feed!, "starred", now - 2.hours)
+    SpecFeeds.user_entry(user, starred, starred: true)
+    marker = %r{<span class="app-card-star"( hidden)?><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="app-visually-hidden">Starred</span></span>}m
+    browser = Browser.new.sign_in_as(user)
+    {"/unread", "/all", "/feeds/#{subscription.id}", "/folders/#{folder.id}", "/all/entries/#{starred.id}"}.each do |list|
+      page = browser.get(list).content
+      page.scan(marker).map { |match| match[1]? ? "hidden" : "shown" }.should eq(["hidden", "shown"]), list
+    end
+    page = browser.get("/starred")
+    titles(page).should eq ["starred"]
+    page.content.should_not contain "app-card-star"
+  end
+
   it "answers 404 for another user's feed or folder and for an unknown list" do
     user = SpecAccounts.create_user("user@example.test")
     other = SpecAccounts.create_user("other@example.test")

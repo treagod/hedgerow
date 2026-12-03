@@ -227,6 +227,9 @@
   .article-preview:not(:has(.article-preview-thumb)) { grid-template-columns: minmax(0, 1fr); }
   .article-preview-thumb { aspect-ratio: 1; } /* reserves the space before the lazy image loads */
   .app-meta-part + .app-meta-part::before { content: "·"; padding: 0 .35em; }
+  /* A starred card outside Starred: the reader's pressed star, small, before the source. */
+  .app-card-star { color: var(--color-accent); margin-right: 5px; }
+  .app-card-star svg { width: 11px; height: 11px; vertical-align: -1px; fill: currentColor; stroke: currentColor; stroke-width: 2; }
   .app-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 
   .app-reader-actions { display: flex; gap: 2px; margin-left: auto; }

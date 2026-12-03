@@ -25,7 +25,10 @@ export default class extends Controller {
     const reader = event.target.closest?.("#article_reader")
     if (!reader) return
     event.detail.fetchOptions.signal?.addEventListener("abort", () => (this.abortedAt = performance.now()), { once: true })
+    // Star and mark read answer with the article on show: it renders where the reader is scrolled to.
+    if (event.target instanceof HTMLFormElement) this.inPlace = Boolean(event.target.closest(".app-reader-actions"))
     if (event.target !== reader) return
+    this.inPlace = false
     this.opening = entryOf(new URL(event.detail.url, location.href).pathname) ?? ""
     this.leaving = this.element.querySelector(".article-preview[aria-current]")
   }
@@ -40,6 +43,11 @@ export default class extends Controller {
       this.skipped = true
       return
     }
+    // The frame's `autoscroll` puts a new article at its top; Turbo honours it on the frame and on the
+    // answer's copy of it, so both go for an answer rendered in place, and it is back for the next.
+    event.target.autoscroll = !this.inPlace
+    if (this.inPlace) event.detail.newFrame.removeAttribute("autoscroll")
+    this.inPlace = false
     // A card's focus goes with the reader: the phone hides the list for the article (the browser
     // then drops the focus to <body>, possibly before this frame has rendered).
     if (document.activeElement?.closest(".app-list")) this.focus = { frame: event.target.id, id: "" }
@@ -134,7 +142,9 @@ export default class extends Controller {
     if (active && active !== document.body ? shown(active) : !remembered) return
     const same = remembered?.id ? frame.querySelector(`#${CSS.escape(remembered.id)}`) : null
     const heading = (frame.closest("#article_reader") ?? frame).querySelector("h1[tabindex='-1']")
-    ;[same, fallback, heading].find(shown)?.focus()
+    // The same control is where it was: focusing it must not scroll the reader to it.
+    if (shown(same)) same.focus({ preventScroll: true })
+    else [fallback, heading].find(shown)?.focus()
   }
 
   sync(pathname) {
@@ -149,6 +159,8 @@ export default class extends Controller {
         card.setAttribute("aria-current", "true")
         card.classList.add("is-read")
         card.querySelector(".app-unread")?.remove()
+        const star = card.querySelector(".app-card-star")
+        if (star) star.hidden = this.element.querySelector("#reader-star")?.getAttribute("aria-pressed") !== "true"
       } else {
         card.removeAttribute("aria-current")
       }

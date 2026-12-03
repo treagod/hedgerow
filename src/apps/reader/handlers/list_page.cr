@@ -11,7 +11,7 @@ module Reader
 
     alias Stamp = NamedTuple(text: String, iso: String, title: String)
     alias Card = NamedTuple(url: String, title: String, summary: String?, source: String, thumb: String?,
-      time: Stamp, state: NamedTuple(read: Bool, current: Bool, unsubscribed: Bool, hidden: Bool))
+      time: Stamp, state: NamedTuple(read: Bool, current: Bool, unsubscribed: Bool, hidden: Bool, starred: Bool, star_marker: Bool))
 
     macro included
       http_method_names :get
@@ -119,7 +119,8 @@ module Reader
         url: scope.entry_url(entry.id!), title: title(entry), summary: entry.summary_text.presence,
         source: by_feed[row.feed_id!]?.try(&.display_title) || row.feed!.title || "", thumb: image(entry.image_url),
         time: {text: Hedgerow::Dates.card(published, zone), iso: published.to_rfc3339, title: Hedgerow::Dates.absolute(published, zone)},
-        state: {read: row.read?, current: current.try(&.id) == row.id, unsubscribed: !by_feed.has_key?(row.feed_id!), hidden: !scope.keeps?(row)},
+        state: {read: row.read?, current: current.try(&.id) == row.id, unsubscribed: !by_feed.has_key?(row.feed_id!), hidden: !scope.keeps?(row),
+                starred: row.starred?, star_marker: scope.kind != "starred"}, # Starred needs no marker
       )
     end
 

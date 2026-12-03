@@ -84,6 +84,74 @@ test("star in the reader: the button is pressed and Starred counts it; pending a
   await context.close();
 });
 
+// Owner-reported after Phase 3.1: the reader frame's `autoscroll` (for a new article) also put a
+// starred article back at its top. The phone taps the sticky button; elsewhere `s`, as the button
+// has scrolled away.
+test("star keeps the reader where it is scrolled to; a new article still opens at its top", async ({ browser }, testInfo) => {
+  test.skip(!scripted(testInfo), "without JavaScript the answer is a new page");
+  const { context, page } = await openFresh(browser, testInfo, "star-scroll");
+  const done = watchErrors(page);
+  await page.setViewportSize({ width: width(testInfo), height: 480 }); // long enough to scroll everywhere
+  await openFirst(page, "all");
+  const reader = page.locator(".app-reader");
+  const star = page.locator("#reader-star");
+  const middle = await reader.evaluate((el) => (el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2)));
+  expect(middle).toBeGreaterThan(100);
+
+  for (const pressed of ["true", "false"]) {
+    if (phone(testInfo)) await star.click();
+    else await page.keyboard.press("s");
+    await expect(star).toHaveAttribute("aria-pressed", pressed);
+    // Counted in the sidebar after the reader rendered and the focus came back.
+    if (pressed === "true") await expect(count(page, "starred")).toHaveText("1");
+    else await expect(count(page, "starred")).toHaveCount(0);
+    expect(await reader.evaluate((el) => el.scrollTop)).toBe(middle);
+  }
+
+  await page.keyboard.press("j");
+  await expect(heading(page, SECOND)).toBeVisible();
+  await expect.poll(() => reader.evaluate((el) => el.scrollTop)).toBe(0);
+  done();
+  await context.close();
+});
+
+// Owner-reported after Phase 3.1: a starred card says so in every list but Starred, also when the
+// article was starred in the reader and the list was not loaded again (with JavaScript).
+test("a starred card shows a star in the list, also right after starring in the reader", async ({ browser }, testInfo) => {
+  const { context, page } = await openFresh(browser, testInfo, "star-marker");
+  const done = watchErrors(page);
+  await openFirst(page, "all");
+  const marker = card(page, FIRST).locator(".app-card-star");
+  const back = async () => {
+    if (phone(testInfo)) await page.getByRole("link", { name: "Back to the list" }).click();
+    await expect(card(page, FIRST)).toBeVisible();
+  };
+  await expect(marker).toBeHidden();
+  await page.getByRole("button", { name: "Star" }).click();
+  await expect(page.locator("#reader-star")).toHaveAttribute("aria-pressed", "true");
+  await back();
+  await expect(marker).toBeVisible();
+  await expect(marker).toContainText("Starred"); // its text alternative
+  await expect(card(page, SECOND).locator(".app-card-star")).toBeHidden();
+
+  // Server-rendered the same after a reload; Starred itself has no marker.
+  await page.goto("/all");
+  await expect(marker).toBeVisible();
+  await page.goto("/starred");
+  await expect(card(page, FIRST)).toBeVisible();
+  await expect(page.locator(".app-card-star")).toHaveCount(0);
+
+  // Unstarred in the reader, the marker goes.
+  await page.goto("/all");
+  await card(page, FIRST).click();
+  await page.getByRole("button", { name: "Star" }).click();
+  await expect(page.locator("#reader-star")).toHaveAttribute("aria-pressed", "false");
+  await back();
+  await expect(marker).toBeHidden();
+  done();
+  await context.close();
+});
+
 test("unstar in Starred keeps the article open and hides its card; starred again, the card is back", async ({ browser }, testInfo) => {
   const { context, page } = await openFresh(browser, testInfo, "unstar");
   const done = watchErrors(page);

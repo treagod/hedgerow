@@ -41,7 +41,10 @@ navigation goes through Turbo history.
   feed or folder scope does not contain the entry's feed. State and time scopes (`/unread`,
   `/starred`, `/today`, `/all`) accept any entry the user has a row for, so a state change in the
   reader never makes the open URL fail on reload.
-- The reader is `<turbo-frame id="article_reader">`. Cards link to the entry URL with
+- The reader is `<turbo-frame id="article_reader">`. Its `autoscroll` shows a new article from its
+  top; the answer of the reader's star and mark-read forms renders in place without it (added
+  2026-12-03, owner-reported: starring mid-article jumped to the top). Without JavaScript that
+  answer is a new page, opened at the top. Cards link to the entry URL with
   `data-turbo-frame="article_reader"` and `data-turbo-action="advance"`. The server always answers
   with the full page; Turbo takes the frame out of it and pushes the URL. Entry links never
   prefetch (`data-turbo-prefetch="false"` on the list and reader frames): Turbo reuses a hover
@@ -51,7 +54,9 @@ navigation goes through Turbo history.
   2026-11-25 (owner's answer, Phase 1.5): the links are shown on the phone only; where the list
   stands beside the reader, it is the way on, and `j`/`k` still click the links.
 - After a frame navigation the `list-state` controller (ADR-0002) moves `aria-current` to the card
-  whose `href` equals the location, marks it read, sets `data-mobile-view` from the URL, and
+  whose `href` equals the location, marks it read (and, added 2026-12-03, shows or hides its star
+  marker as the reader's star button is pressed or not; outside Starred a starred card carries a
+  small star with the text "Starred"), sets `data-mobile-view` from the URL, and
   reloads `<turbo-frame id="sidebar">` from `/sidebar?path=<location>` so the counters are right
   (the path marks the current list and gives the theme form its return address). A frame answer
   that lacks its frame (the sign-in page after the session ended, an error page) becomes a full

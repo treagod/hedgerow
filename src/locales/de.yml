@@ -53,6 +53,7 @@ de:
       all: "Alle"
     card:
       unread: "Ungelesen"
+      starred: "Gemerkt"
     empty:
       no_feeds:
         heading: "Noch keine Feeds"
